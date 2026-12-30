@@ -5,8 +5,8 @@
 GOD'S EYE is the successor to TRINETRA, a 2024 experiment in tracking objects in 360° video.
 We are rebuilding it from scratch and reusing none of the old code.
 
-> **Status: early development, not usable yet.** The design is done and the backend is being
-> written. There is no release to install. The [status table](#status) shows where each part stands.
+> **Status: early development, not usable yet.** Accounts, roles, sites and the audit
+> log work through the API. There are no cameras, video or web interface yet. The [status table](#status) shows where each part stands.
 
 ## What we are building
 
@@ -52,8 +52,8 @@ More detail is in [Target architecture](docs/TARGET_ARCHITECTURE.md).
 | Phase | Part | State |
 |---|---|---|
 | 1 | Audit, requirements and architecture | Done |
-| 2 | Backend, database, sign-in, roles, audit log | In progress, not in the repository yet |
-| 3 | Camera registration and live streams | Designed; the MediaMTX approach has been tried with a synthetic camera |
+| 2 | Backend, database, sign-in, roles, audit log | Done: see [backend](backend/README.md) |
+| 3 | Camera registration and live streams | Next; the MediaMTX approach has been tried with a synthetic camera |
 | 4 | Live dashboard | Planned |
 | 5 | AI detection and tracking | Planned |
 | 6 | Events, alerts and incidents | Planned |
@@ -74,7 +74,8 @@ A part is marked done only when it is in the repository and its tests pass.
 | [Security and privacy](docs/SECURITY_AND_PRIVACY.md) | Threats, controls, roles and privacy rules |
 | [Audit of the old project](docs/EXISTING_PROJECT_AUDIT.md) | What TRINETRA did, what was broken, and why we are starting again |
 
-Installation, camera setup and API guides will arrive with the features they describe.
+To run the backend for development, see its [README](backend/README.md). Camera setup, deployment and API guides will arrive
+with the features they describe.
 
 ## The old TRINETRA code
 

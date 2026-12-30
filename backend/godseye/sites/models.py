@@ -1,0 +1,51 @@
+import uuid
+from enum import StrEnum
+
+from sqlalchemy import CheckConstraint, ForeignKey, String, UniqueConstraint
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import Mapped, mapped_column
+
+from godseye.core.db import Base, CreatedMixin, IdMixin
+
+
+class LocationKind(StrEnum):
+    BUILDING = "building"
+    FLOOR = "floor"
+    ZONE = "zone"
+
+
+class Organization(IdMixin, CreatedMixin, Base):
+    __tablename__ = "organizations"
+
+    name: Mapped[str] = mapped_column(String(120), unique=True)
+
+
+class Site(IdMixin, CreatedMixin, Base):
+    __tablename__ = "sites"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "name"),
+        CheckConstraint("latitude BETWEEN -90 AND 90", name="latitude"),
+        CheckConstraint("longitude BETWEEN -180 AND 180", name="longitude"),
+        CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="coordinates"),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata")
+    latitude: Mapped[float | None]
+    longitude: Mapped[float | None]
+    # CIDRs in which cameras may be discovered and registered. Empty means none.
+    authorized_networks: Mapped[list[str]] = mapped_column(ARRAY(String(43)), default=list)
+
+
+class Location(IdMixin, CreatedMixin, Base):
+    """A building, floor or zone. Together they form a tree within one site."""
+
+    __tablename__ = "locations"
+
+    site_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sites.id", ondelete="CASCADE"), index=True
+    )
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("locations.id"), index=True)
+    kind: Mapped[LocationKind] = mapped_column(String(16))
+    name: Mapped[str] = mapped_column(String(120))

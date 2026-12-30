@@ -9,7 +9,7 @@ Thanks for your interest. The project is being rebuilt from the ground up, so pl
 - Experience with real cameras, NVRs and ONVIF devices.
 - Security and privacy review.
 
-Setup instructions for the new backend will be added here when its code lands.
+To set up the backend and run its tests, see [backend/README.md](backend/README.md).
 
 ## Making a change
 

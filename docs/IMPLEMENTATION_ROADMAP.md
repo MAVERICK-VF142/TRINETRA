@@ -5,7 +5,7 @@ Each phase ends with working, tested software. A phase is done when its exit che
 | Phase | Delivers | Exit check | State |
 |---|---|---|---|
 | 1. Audit and design | These documents | Direction agreed | Done |
-| 2. Backend foundation | Database, sign-in, MFA, roles, sites, audit log | Each role is tested against what it must not do | In progress |
+| 2. Backend foundation | Database, sign-in, MFA, roles, sites, audit log | Each role is tested against what it must not do | Done |
 | 3. Cameras and streams | Registration, ONVIF, encrypted credentials, health, playback tokens | A synthetic camera is registered, watched, unplugged and recovered in an automated test | Next |
 | 4. Live dashboard | Overview, camera grid, administration | An operator can do the daily work without the API | Planned |
 | 5. AI detection | Workers, YOLOX, ByteTrack, per-camera settings | Published benchmarks; overload does not affect live video | Planned |
