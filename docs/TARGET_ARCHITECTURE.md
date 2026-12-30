@@ -1,0 +1,83 @@
+# Target architecture
+
+This is the design we are building towards, not a description of finished software.
+
+## Shape
+
+One backend application with clear internal modules, plus separate processes for the work that needs to
+scale or keep running by itself.
+
+| Component | Job | Where it runs |
+|---|---|---|
+| Backend | Accounts, sites, cameras, events, incidents, audit log | Central |
+| Stream supervisor | Keeps the media server in step with the camera list and records camera health | Each gateway |
+| MediaMTX | Pulls camera streams, serves WebRTC and HLS, writes recordings | Each gateway |
+| AI worker | Reads frames, detects, tracks, sends events | At the site or on a GPU machine |
+| Command centre | The web interface | Central |
+| PostgreSQL | System of record | Central |
+
+We are not splitting the backend into microservices. Only video processing needs to scale separately.
+
+## Technology choices
+
+| Choice | Why | License |
+|---|---|---|
+| FastAPI, SQLAlchemy, Alembic | Typed APIs, mature database tools, versioned schema changes | MIT |
+| PostgreSQL | One dependable database, including for the first version of job queues | PostgreSQL |
+| **MediaMTX** for media | RTSP in; WebRTC, HLS and recording out; control API and external sign-in checks | MIT |
+| ONNX Runtime for detection | Runs on CPU and NVIDIA without installing PyTorch on every worker | MIT |
+| YOLOX as the first model | Permissive license and small variants suited to CPUs | Apache-2.0 |
+| ByteTrack | Tracks movement without an appearance or identity model | MIT |
+| Next.js and TypeScript | Command centre | MIT, Apache-2.0 |
+
+**go2rtc** (MIT) is a good alternative, strong on unusual camera protocols. We start with MediaMTX alone
+because it also covers recording and access control. go2rtc could later sit in front of it for cameras it cannot read.
+
+**Redis** is not in the first version. We will add a stream broker only if measurements show PostgreSQL cannot keep up.
+
+**Models** sit behind an interface. YOLOv10 through Ultralytics can be an optional add-on, but not a default,
+because it is AGPL-3.0.
+
+## Watching a camera
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as Backend
+  participant M as MediaMTX
+  participant C as Camera
+  M->>C: Pull stream with stored credentials
+  B->>A: Ask to watch camera
+  A->>A: Check role and site
+  A-->>B: Short-lived token
+  B->>M: Connect with token
+  M->>A: Is this token valid?
+  A-->>M: Yes
+  M-->>B: Live video
+```
+
+The browser never receives the camera's address or password.
+
+We tried this contract against MediaMTX 1.23.0 with a synthetic camera. Three results shaped the design:
+
+- **Access is checked once, when a viewer connects.** Someone whose access is removed would keep watching, so the backend records each viewer and the supervisor disconnects those who lose access.
+- **The API hides stored passwords**, so the supervisor cannot compare them. It re-applies settings when it starts. Re-applying identical settings did not interrupt the stream.
+- **A path's `online` field stays true when the camera is unreachable.** Health uses `ready` and whether bytes are still arriving.
+
+## Multiple sites
+
+- Each site has a gateway that connects out to the central server. Gateways need no public address.
+- Gateways identify themselves with their own revocable credentials.
+- Events get their unique ID at the site and wait in a local queue. Sending one twice has no effect.
+- Recordings and full-resolution video stay at the site until requested.
+
+## Data
+
+Organisations contain sites. Sites contain a tree of buildings, floors and zones, and cameras belong to a site.
+Users belong to one organisation and see either all of its sites or the ones assigned to them.
+Retired cameras keep their record so that old evidence still makes sense, but their credentials are erased.
+
+## Capacity
+
+We have no measurements yet, so we make no claims. Phase 5 will benchmark CPU-only, small-GPU and
+large-GPU machines and publish the method with the results.

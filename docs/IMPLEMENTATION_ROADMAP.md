@@ -1,0 +1,44 @@
+# Implementation roadmap
+
+Each phase ends with working, tested software. A phase is done when its exit check passes, not when its code is written.
+
+| Phase | Delivers | Exit check | State |
+|---|---|---|---|
+| 1. Audit and design | These documents | Direction agreed | Done |
+| 2. Backend foundation | Database, sign-in, MFA, roles, sites, audit log | Each role is tested against what it must not do | In progress |
+| 3. Cameras and streams | Registration, ONVIF, encrypted credentials, health, playback tokens | A synthetic camera is registered, watched, unplugged and recovered in an automated test | Next |
+| 4. Live dashboard | Overview, camera grid, administration | An operator can do the daily work without the API | Planned |
+| 5. AI detection | Workers, YOLOX, ByteTrack, per-camera settings | Published benchmarks; overload does not affect live video | Planned |
+| 6. Events and alerts | Rules, merging, routing, incidents | Repeated detections produce one alert | Planned |
+| 7. Recording | Policies, retention, playback, export | Expired footage is shown to be deleted | Planned |
+| 8. Gateways | Offline operation, sync, gateway identity | A site is cut off, reconnected, and has no lost or duplicate events | Planned |
+| 9. Hardening | Security review, load and failure tests | No open high-severity findings | Planned |
+| 10. Production | Deployment, backup, upgrade, full guides | A clean machine is installed and restored using the guide alone | Planned |
+
+## Order of work
+
+Phases 2 to 4 come first because a reliable camera viewer is useful without AI, while AI on unreliable streams is not.
+Testing and security run through every phase. Phase 9 is a review, not the point where they begin.
+
+## Main risks
+
+| Risk | Response |
+|---|---|
+| AI is too slow on ordinary CPUs | Small models, low analysis rates, lower-resolution streams; measure before promising |
+| Camera brands behave differently | Adapters per manufacturer, and testing on real hardware before claiming support |
+| H.265 cameras do not play in every browser | Detect and warn; prefer an H.264 secondary stream |
+| False alarms make operators ignore alerts | Merging, thresholds and review statistics |
+| Storage fills up | Required retention limits and disk monitoring |
+| Misuse for unlawful surveillance | No identity features, approved networks only, audit log |
+| The scope is very large | Finish each phase before starting the next |
+
+## Testing without cameras
+
+Automated tests use generated video served by a local mock camera. We never test against real surveillance
+feeds or cameras we do not own.
+
+## Starting hardware
+
+Planning estimates for development, not measured requirements: a 4-core CPU, 8 GB of RAM and an SSD for a few
+cameras, plus an NVIDIA GPU for AI on many. Recording storage depends on bitrate:
+one camera at 4 Mbit/s uses about 43 GB a day.

@@ -1,0 +1,59 @@
+# Security and privacy
+
+A camera platform is a tempting target and can harm people if misused. These are the rules the design must follow.
+**They are requirements. None has been released yet**, and the [roadmap](IMPLEMENTATION_ROADMAP.md) shows progress.
+
+## What we protect against
+
+| Threat | Main controls |
+|---|---|
+| Stolen or guessed passwords | Argon2id hashing, sign-in throttling, MFA, sessions that can be revoked |
+| Staff looking beyond their job | Roles, per-site access, audit log |
+| Camera passwords leaking | Encrypted at rest, removed from logs, never sent to browsers |
+| Using the server to reach other systems | Camera addresses must be inside networks an administrator approved |
+| Watching after access is removed | Short-lived tokens, and active viewers are disconnected |
+| Altered or denied evidence | Hashes on exports, append-only audit log |
+| A stolen gateway | Separate revocable identity and access to its own site only |
+
+## Roles
+
+| Role | Scope | Live video | Manage cameras | Approve networks | Manage users | Audit log |
+|---|---|---|---|---|---|---|
+| Super administrator | Everything | Yes | Yes | Yes | Yes | Yes |
+| Organisation administrator | Own organisation | Yes | Yes | Yes | Yes | Yes |
+| Site administrator | Assigned sites | Yes | Yes | No | No | No |
+| Security operator | Assigned sites | Yes | No | No | No | No |
+| Auditor | Own organisation | No | No | No | No | Yes |
+| Viewer | Assigned sites | Yes | No | No | No | No |
+
+Operators will also handle events and incidents from Phase 6. Site administrators cannot approve networks,
+so adding a camera to a new network always involves a second level of authority.
+
+## Deployment rules
+
+- Use TLS for anything that leaves the machine.
+- Keep cameras on their own network with no internet access.
+- Never expose the media server's control API, the database or a gateway to the public internet.
+- Keep secrets outside the repository, and back up the credential encryption key separately from the database.
+
+## Privacy
+
+- **No identity features.** No facial recognition, no biometrics and no matching people between cameras.
+- **Limited retention.** Every recording has a deletion date. Indefinite retention is not an option.
+- **People review, software suggests.** AI output is never presented as proof of wrongdoing.
+- **Visible monitoring.** Operators should put up notices where cameras record. The interface will show when a camera is being recorded.
+- **Accountable viewing.** Live viewing, playback and export are logged.
+
+## Indian law
+
+Footage of identifiable people is likely to be personal data under the **Digital Personal Data Protection Act, 2023**.
+The design supports the duties that usually follow: a stated purpose, notice, limited retention, reasonable security,
+breach records and handling requests from individuals. State rules, sector rules and workplace law may also apply.
+
+Software cannot make a deployment lawful by itself. The organisation running it is responsible for its legal basis and
+notices, and should get legal advice before going live. This is not legal advice.
+
+## Reporting a vulnerability
+
+Please do not open a public issue. Contact the maintainer privately through the
+[GitHub profile](https://github.com/MAVERICK-VF142), and allow time for a fix before publishing details.
