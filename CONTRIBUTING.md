@@ -9,8 +9,6 @@ Thanks for your interest. The project is being rebuilt from the ground up, so pl
 - Experience with real cameras, NVRs and ONVIF devices.
 - Security and privacy review.
 
-Please do not send fixes for `app.py`, `Dependencies/` or `deep_sort_pytorch/`. That is the old prototype and it will be removed.
-
 Setup instructions for the new backend will be added here when its code lands.
 
 ## Making a change

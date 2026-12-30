@@ -3,7 +3,7 @@
 **A self-hosted platform for running, watching and reviewing many security cameras across many sites.**
 
 GOD'S EYE is the successor to TRINETRA, a 2024 experiment in tracking objects in 360° video.
-We are rebuilding it from scratch. The old code stays for now as history, and nothing new depends on it.
+We are rebuilding it from scratch and reusing none of the old code.
 
 > **Status: early development, not usable yet.** The design is done and the backend is being
 > written. There is no release to install. The [status table](#status) shows where each part stands.
@@ -78,9 +78,9 @@ Installation, camera setup and API guides will arrive with the features they des
 
 ## The old TRINETRA code
 
-`app.py`, `Dependencies/`, `deep_sort_pytorch/` and `requirements.txt` belong to the 2024 prototype.
-**It no longer runs from a fresh clone**, because the model file it downloads at startup is gone.
-Please do not build on it or send fixes for it. We plan to remove it once the new detection engine works.
+The 2024 prototype has been removed. It no longer ran, because the files it downloaded at startup are gone.
+It is still in the git history, up to commit `393b307`, and the
+[audit](docs/EXISTING_PROJECT_AUDIT.md) explains what it did.
 
 ## Contributing
 
@@ -90,5 +90,4 @@ help is feedback on the design documents and experience with real camera hardwar
 ## License
 
 [Mozilla Public License 2.0](LICENSE). Earlier versions of this README said MIT, which did not match
-the license file. Third-party code under `deep_sort_pytorch/` keeps its own licenses, including GPL-3.0
-for the bundled YOLOv5.
+the license file.

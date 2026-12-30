@@ -4,6 +4,13 @@ GOD'S EYE lets an organisation manage its own cameras, notice events that matter
 happened, on hardware it controls. Everything here is a target. The [roadmap](IMPLEMENTATION_ROADMAP.md)
 shows what exists.
 
+## Rollout
+
+1. **First:** one organisation using it on its own premises, on modest hardware.
+2. **Later:** other organisations, each with its own installation or strictly separated data.
+
+Separation between organisations is therefore built in from the start, even though the first installation has only one.
+
 ## Who it is for
 
 | Person | Needs to |

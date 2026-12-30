@@ -39,6 +39,9 @@ feeds or cameras we do not own.
 
 ## Starting hardware
 
+The first AI test machine is planned to have 8 GB of RAM and an NVIDIA GTX 1650. Phase 5 will benchmark it
+and size the default models to fit it. Until then, development uses generated video.
+
 Planning estimates for development, not measured requirements: a 4-core CPU, 8 GB of RAM and an SSD for a few
 cameras, plus an NVIDIA GPU for AI on many. Recording storage depends on bitrate:
 one camera at 4 Mbit/s uses about 43 GB a day.

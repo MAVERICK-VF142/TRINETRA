@@ -1,6 +1,6 @@
 # Audit of the old TRINETRA project
 
-*December 2026, at commit `393b307`.*
+*December 2026, at commit `393b307`. The code described here has since been removed and remains in the git history.*
 
 **Verdict: a single-video demo that no longer runs. We are starting again and carrying over no code.**
 
@@ -71,7 +71,7 @@ PyTorch 2.3.0 has no build for it.
 | Deep SORT | Replaced by ByteTrack, which needs no appearance model |
 | OSNet | Dropped. Its purpose is recognising the same person again, which we have ruled out across cameras |
 | Six-strip 360° view | Dropped. It can return later as a proper fisheye or panoramic camera feature |
-| `app.py` and its folders | Left untouched until the new detection engine works, then removed. Git history keeps them |
+| `app.py` and its folders | Removed. Git history keeps them |
 
 Three old issues are still open: #32 (saliency), #36 (no re-ID) and #53 (video report). The first two
-describe code being retired. The third overlaps with the planned analytics.
+describe code that has been removed. The third overlaps with the planned analytics.

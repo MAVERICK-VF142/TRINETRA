@@ -1,6 +1,22 @@
-/Test.mp4
-/yolov9e.pt
-*.mp4
-.venv
+# Python
+.venv/
 __pycache__/
-boundary_tracking.log
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Footage and models are never committed
+*.mp4
+*.mkv
+*.pt
+*.pth
+*.onnx
+/recordings/
+/.tools/
+
+*.log
