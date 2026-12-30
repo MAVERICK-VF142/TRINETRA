@@ -10,6 +10,7 @@ encrypted camera credentials and access checks on live video exist. Recording, e
 |---|---|
 | Stolen or guessed passwords | Argon2id hashing, sign-in throttling, MFA, sessions that can be revoked |
 | Staff looking beyond their job | Roles, per-site access, audit log |
+| Following a person without good reason | Re-identification off by default, short expiry, separate permission, logged searches |
 | Camera passwords leaking | Encrypted at rest, removed from logs, never sent to browsers |
 | Using the server to reach other systems | Camera addresses must be inside networks an administrator approved |
 | Watching after access is removed | Short-lived tokens, and active viewers are disconnected |
@@ -39,7 +40,9 @@ so adding a camera to a new network always involves a second level of authority.
 
 ## Privacy
 
-- **No identity features.** No facial recognition, no biometrics and no matching people between cameras.
+- **Re-identification is limited.** Person IDs are numbers, not names. They work within one site, are off until an organisation
+  administrator turns them on, expire automatically, and every search is logged. There is no facial recognition.
+- **Appearance data is personal data.** It can single a person out even without a name, so it is protected and deleted like footage.
 - **Limited retention.** Every recording has a deletion date. Indefinite retention is not an option.
 - **People review, software suggests.** AI output is never presented as proof of wrongdoing.
 - **Visible monitoring.** Operators should put up notices where cameras record. The interface will show when a camera is being recorded.
@@ -50,6 +53,9 @@ so adding a camera to a new network always involves a second level of authority.
 Footage of identifiable people is likely to be personal data under the **Digital Personal Data Protection Act, 2023**.
 The design supports the duties that usually follow: a stated purpose, notice, limited retention, reasonable security,
 breach records and handling requests from individuals. State rules, sector rules and workplace law may also apply.
+
+Following people between cameras is more intrusive than recording alone. Before turning it on, an organisation should write down
+why it needs it, mention it in its notices, and get advice for places such as workplaces, homes shared with others and anywhere used by children.
 
 Software cannot make a deployment lawful by itself. The organisation running it is responsible for its legal basis and
 notices, and should get legal advice before going live. This is not legal advice.

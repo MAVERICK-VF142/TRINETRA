@@ -15,6 +15,7 @@ from godseye.core import logging as app_logging
 from godseye.core.config import get_settings
 from godseye.core.db import get_db
 from godseye.core.errors import ApiError
+from godseye.dashboard import Dashboard
 from godseye.sites.router import router as sites_router
 from godseye.streams.router import router as streams_router
 
@@ -43,8 +44,9 @@ class RequestContext:
                     *message.get("headers", []),
                     (b"x-request-id", request_id.encode()),
                     (b"x-content-type-options", b"nosniff"),
-                    (b"cache-control", b"no-store"),
                 ]
+                if not scope["path"].startswith("/_next/static/"):  # names include a hash
+                    message["headers"].append((b"cache-control", b"no-store"))
             await send(message)
 
         try:
@@ -65,7 +67,7 @@ class RequestContext:
 
 def create_app() -> FastAPI:
     app_logging.configure(get_settings().log_level)
-    app = FastAPI(title="GOD'S EYE API", version="0.1.0")
+    app = FastAPI(title="TRINETRA API", version="0.1.0")
     errors.install(app)
     app.add_middleware(RequestContext)
     for router in (auth_router, sites_router, cameras_router, streams_router, audit_router):
@@ -83,4 +85,6 @@ def create_app() -> FastAPI:
             raise ApiError(503, "database_unavailable", "Database is not reachable") from exc
         return {"status": "ok"}
 
+    if web_dir := get_settings().web_dir:
+        app.mount("/", Dashboard(web_dir))
     return app

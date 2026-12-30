@@ -7,8 +7,8 @@ Each phase ends with working, tested software. A phase is done when its exit che
 | 1. Audit and design | These documents | Direction agreed | Done |
 | 2. Backend foundation | Database, sign-in, MFA, roles, sites, audit log | Each role is tested against what it must not do | Done |
 | 3. Cameras and streams | Registration, ONVIF, encrypted credentials, health, playback tokens | A synthetic camera is registered, watched, unplugged and recovered in an automated test | Done |
-| 4. Live dashboard | Overview, camera grid, administration | An operator can do the daily work without the API | Next |
-| 5. AI detection | Workers, YOLOX, ByteTrack, per-camera settings | Published benchmarks; overload does not affect live video | Planned |
+| 4. Live dashboard | Overview, camera grid, administration | An operator can do the daily work without the API | Done |
+| 5. AI detection and God's Eye | Workers, detection, tracking, person IDs across cameras | Published speed and matching accuracy; overload does not affect live video | In progress |
 | 6. Events and alerts | Rules, merging, routing, incidents | Repeated detections produce one alert | Planned |
 | 7. Recording | Policies, retention, playback, export | Expired footage is shown to be deleted | Planned |
 | 8. Gateways | Offline operation, sync, gateway identity | A site is cut off, reconnected, and has no lost or duplicate events | Planned |
@@ -22,6 +22,11 @@ Each phase ends with working, tested software. A phase is done when its exit che
 - **Hikvision, Dahua and Axis** addresses follow the published patterns and have not been tried on their hardware.
 - **WebRTC** was checked by hand in Chrome on one machine. The automated tests cover HLS.
 - **H.265** streams are reported as such, but there is no warning yet that some browsers cannot play them.
+
+### Left out of Phase 4
+
+The site map, because map images normally come from an outside service that would learn where the sites are. It will come
+with event locations in Phase 6. Detection overlays need Phase 5.
 
 ## Order of work
 
@@ -37,7 +42,9 @@ Testing and security run through every phase. Phase 9 is a review, not the point
 | H.265 cameras do not play in every browser | Detect and warn; prefer an H.264 secondary stream |
 | False alarms make operators ignore alerts | Merging, thresholds and review statistics |
 | Storage fills up | Required retention limits and disk monitoring |
-| Misuse for unlawful surveillance | No identity features, approved networks only, audit log |
+| Misuse for unlawful surveillance | No names or faces, re-identification off by default and logged, approved networks only |
+| Wrong matches between people | Show confidence, measure accuracy, let operators correct, never act automatically |
+| Re-identification models are often trained on research-only data | Check the terms of every model before selling; train our own if needed |
 | The scope is very large | Finish each phase before starting the next |
 
 ## Testing without cameras

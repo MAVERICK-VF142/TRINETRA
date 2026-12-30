@@ -167,3 +167,19 @@ def test_old_observations_are_not_shown_as_current(rig):
     rig.db.get(CameraStatus, camera).checked_at = utcnow() - timedelta(minutes=5)
     rig.db.commit()
     assert rig.get(camera)["state"] == "unknown"
+
+
+def test_time_without_supervision_is_recorded_as_unknown(rig):
+    from godseye.streams.models import ServiceHeartbeat
+
+    camera = rig.add()
+    rig.run(camera, 1)
+    rig.tick()
+    gap = utcnow() - timedelta(hours=1)
+    rig.db.get(ServiceHeartbeat, "stream-supervisor").seen_at = gap
+    rig.db.commit()
+    rig.run(camera, 2)
+    rig.tick()
+    history = rig.client.get(f"/api/v1/cameras/{camera}/history").json()
+    assert [h["state"] for h in history] == ["online", "unknown", "online"]
+    assert history[1]["detail"] == "Not monitored"

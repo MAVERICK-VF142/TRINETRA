@@ -197,3 +197,36 @@ def test_groups(lan):
     other = f"/api/v1/sites/{lan.site2.id}/camera-groups/{group['id']}"
     assert lan.as_("org_admin").delete(other).status_code == 404
     assert client.delete(f"{url}/{group['id']}").status_code == 204
+
+
+def test_timeline_and_overview(lan):
+    from datetime import timedelta
+
+    from godseye.cameras.models import CameraState, CameraStateChange, CameraStatus
+    from godseye.core.db import utcnow
+
+    camera, now = create(lan), utcnow()
+
+    def change(hours, state):
+        at = now - timedelta(hours=hours)
+        lan.db.add(CameraStateChange(camera_id=camera["id"], at=at, state=state))
+
+    change(50, CameraState.OFFLINE)
+    change(30, CameraState.ONLINE)
+    change(2, CameraState.OFFLINE)
+    status = {"since": now, "last_data_at": None, "bytes_received": 0, "tracks": []}
+    checked = now - timedelta(hours=1)
+    lan.db.add(CameraStatus(camera_id=camera["id"], state="offline", checked_at=checked, **status))
+    lan.db.commit()
+    client = lan.as_("viewer")
+    result = client.get(f"{CAMERAS}/timeline").json()
+    segments = result["cameras"][camera["id"]]
+    # Starts with what was true a day ago, and does not claim to know the last hour.
+    assert [s["state"] for s in segments] == ["online", "offline", "unknown"]
+    assert segments[0]["at"] == result["start"]
+    assert client.get("/api/v1/overview").json() == {
+        "cameras": 1, "by_state": {"unknown": 1}, "sites": 1
+    }  # fmt: skip
+    other = lan.as_("other_admin")
+    assert other.get(f"{CAMERAS}/timeline").json()["cameras"] == {}
+    assert other.get("/api/v1/overview").json()["cameras"] == 0

@@ -1,19 +1,22 @@
-# GOD'S EYE
+# TRINETRA
 
-**A self-hosted platform for running, watching and reviewing many security cameras across many sites.**
+**Many cameras, one view: a self-hosted security camera platform that can follow a person from camera to camera.**
 
-GOD'S EYE is the successor to TRINETRA, a 2024 experiment in tracking objects in 360° video.
-We are rebuilding it from scratch and reusing none of the old code.
+The idea behind TRINETRA is **God's Eye**. Ordinary systems show separate cameras. TRINETRA gives each person an ID number
+and recognises them again on the next camera, so an operator sees one path through a site instead of a dozen unrelated clips.
 
-> **Status: early development, not usable yet.** Accounts, sites, cameras and live
-> streams work through the API. There is no web interface, AI, alerting or recording yet. The [status table](#status) shows where each part stands.
+TRINETRA began in 2024 as an experiment in tracking objects in 360° video. It is being rebuilt from scratch, reusing none of that code.
+
+> **Status: early development, not usable yet.** Accounts, sites, cameras, live video
+> and the web dashboard work. AI, re-identification, alerts and recording do not exist yet. The [status table](#status) shows where each part stands.
 
 ## What we are building
 
 Most camera systems tie you to one manufacturer, one building or somebody else's cloud.
-GOD'S EYE is meant to run on your own hardware and bring your cameras together:
+TRINETRA is meant to run on your own hardware and bring your cameras together:
 
 - **One place for every camera.** RTSP, ONVIF, USB, and compatible NVRs and DVRs, organised by site, building, floor and zone.
+- **God's Eye re-identification.** Each person gets an ID that follows them across a site's cameras, with a timeline of where they were seen.
 - **Live view in the browser**, without handing camera passwords or addresses to the browser.
 - **Useful alerts.** Person and vehicle detection, restricted zones, line crossing, loitering, crowding and blocked cameras.
 - **Recording and playback**, with retention limits you set and footage that is deleted on time.
@@ -22,7 +25,8 @@ GOD'S EYE is meant to run on your own hardware and bring your cameras together:
 
 ### What it will not do
 
-- **No facial recognition, biometric identification or following a person's identity between cameras.** Tracking numbers are temporary, anonymous and limited to one camera.
+- **No names from faces.** Re-identification compares overall appearance, such as clothing and build. It gives "Person 42", not who they are.
+- **No certainty where there is none.** Appearance matches can be wrong, so each one shows its confidence and an operator can correct it.
 - **No automatic accusations.** A detection, an alert and a verified incident are three different things, and only a person can verify an incident.
 - **No access to cameras you are not authorised to use.** Discovery and registration are limited to networks an administrator has approved.
 - **No "unlimited cameras" claims.** We will publish capacity figures once we have measured them.
@@ -54,8 +58,8 @@ More detail is in [Target architecture](docs/TARGET_ARCHITECTURE.md).
 | 1 | Audit, requirements and architecture | Done |
 | 2 | Backend, database, sign-in, roles, audit log | Done: see [backend](backend/README.md) |
 | 3 | Camera registration and live streams | Done with synthetic cameras; not yet tried on real camera hardware |
-| 4 | Live dashboard | Next |
-| 5 | AI detection and tracking | Planned |
+| 4 | Live dashboard | Done, except the site map |
+| 5 | AI detection and God's Eye re-identification | In progress |
 | 6 | Events, alerts and incidents | Planned |
 | 7 | Recording and playback | Planned |
 | 8 | Gateways and multiple sites | Planned |

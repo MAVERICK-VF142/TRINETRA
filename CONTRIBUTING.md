@@ -1,4 +1,4 @@
-# Contributing to GOD'S EYE
+# Contributing to TRINETRA
 
 Thanks for your interest. The project is being rebuilt from the ground up, so please read the
 [README](README.md) and the [roadmap](docs/IMPLEMENTATION_ROADMAP.md) before starting.
@@ -24,7 +24,7 @@ To set up the backend and run its tests, see [backend/README.md](backend/README.
 - **Never commit** passwords, camera addresses, real footage or model weights.
 - **Test only with generated video or cameras you own** or have permission to use.
 - **Describe features honestly.** Unfinished work is marked as unfinished, and there are no placeholder results or buttons.
-- **No facial recognition, biometric identification or cross-camera identity matching.** Such contributions will be declined.
+- **No facial recognition or linking IDs to names.** Person re-identification follows the limits in [Security and privacy](docs/SECURITY_AND_PRIVACY.md#privacy).
 - **Check licenses** before adding a dependency or model, and mention them in the pull request.
 
 ## Reporting problems

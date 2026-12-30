@@ -1,6 +1,6 @@
 import hmac
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
@@ -19,7 +19,7 @@ from godseye.core.db import get_db, utcnow
 from godseye.core.errors import ApiError
 from godseye.streams import tokens
 from godseye.streams.models import PlaybackSession, ServiceHeartbeat
-from godseye.streams.supervisor import may_watch
+from godseye.streams.supervisor import heartbeat_limit, may_watch
 
 router = APIRouter()
 
@@ -67,10 +67,6 @@ def list_services(
         ServiceOut(name=h.name, alive=h.seen_at > limit, seen_at=h.seen_at, detail=h.detail)
         for h in db.scalars(select(ServiceHeartbeat).order_by(ServiceHeartbeat.name))
     ]
-
-
-def heartbeat_limit() -> timedelta:
-    return timedelta(seconds=max(15, 3 * get_settings().supervisor_interval_seconds))
 
 
 class MediaAuthIn(BaseModel):

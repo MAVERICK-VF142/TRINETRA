@@ -1,4 +1,4 @@
-# MediaMTX settings for GOD'S EYE, written for MediaMTX 1.23.
+# MediaMTX settings for TRINETRA, written for MediaMTX 1.23.
 # The stream supervisor adds camera paths through the control API; do not list them here.
 # Any setting can be overridden by an environment variable, for example MTX_APIADDRESS.
 
@@ -20,6 +20,8 @@ rtspTransports: [tcp]
 webrtc: true
 webrtcAddress: 127.0.0.1:8889
 webrtcLocalUDPAddress: 127.0.0.1:8189
+# Also over TCP, so video works through an SSH tunnel or where UDP is blocked.
+webrtcLocalTCPAddress: 127.0.0.1:8189
 webrtcAllowOrigins: []
 hls: true
 hlsAddress: 127.0.0.1:8888

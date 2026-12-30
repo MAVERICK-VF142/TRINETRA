@@ -27,7 +27,8 @@ We are not splitting the backend into microservices. Only video processing needs
 | **MediaMTX** for media | RTSP in; WebRTC, HLS and recording out; control API and external sign-in checks | MIT |
 | ONNX Runtime for detection | Runs on CPU and NVIDIA without installing PyTorch on every worker | MIT |
 | YOLOX as the first model | Permissive license and small variants suited to CPUs | Apache-2.0 |
-| ByteTrack | Tracks movement without an appearance or identity model | MIT |
+| ByteTrack | Follows people within one camera using movement alone | MIT |
+| OSNet through ONNX | Turns a picture of a person into numbers that can be compared between cameras | MIT code; the terms of the published weights must be checked before commercial use |
 | Next.js and TypeScript | Command centre | MIT, Apache-2.0 |
 
 **go2rtc** (MIT) is a good alternative, strong on unusual camera protocols. We start with MediaMTX alone
@@ -63,6 +64,16 @@ We tried this contract against MediaMTX 1.23.0 with a synthetic camera. Three re
 - **Access is checked once, when a viewer connects.** Someone whose access is removed would keep watching, so the backend records each viewer and the supervisor disconnects those who lose access.
 - **The API hides stored passwords**, so the supervisor cannot compare them. It re-applies settings when it starts. Re-applying identical settings did not interrupt the stream.
 - **A path's `online` field stays true when the camera is unreachable.** Health uses `ready` and whether bytes are still arriving.
+
+## God's Eye: following a person between cameras
+
+1. The worker detects people and ByteTrack follows each one within a camera.
+2. For each track it keeps a few of the clearest views and turns them into an appearance vector.
+3. The backend compares that vector with recent people at the same site. A close match gets the same person ID; otherwise a new one is made.
+4. Time and place count too: nobody is matched to two distant cameras at the same moment, while cameras with overlapping views are listed as exceptions.
+5. The score is stored with every match. Unclear matches are shown as suggestions, not merged.
+
+Vectors stay at the site, are deleted when they expire, and are never compared between organisations.
 
 ## Multiple sites
 

@@ -1,4 +1,4 @@
-# GOD'S EYE backend
+# TRINETRA backend
 
 Sign-in with MFA, roles, users, organisations, sites, approved camera networks, an audit log, cameras and live streams.
 See the [roadmap](../docs/IMPLEMENTATION_ROADMAP.md) for what is still missing.
@@ -15,6 +15,13 @@ scripts/devserver.sh cli create-admin you@example.com
 ```
 
 `scripts/devserver.sh stop` stops everything. After that, deleting the folder removes it all.
+
+Build the dashboard first if you want the web interface: `cd web && npm ci && npm run build`. It is then at
+<http://127.0.0.1:8000/>. To use it from another computer, open an SSH tunnel and visit the same address there:
+
+```bash
+ssh -L 8000:127.0.0.1:8000 -L 8888:127.0.0.1:8888 -L 8889:127.0.0.1:8889 -L 8189:127.0.0.1:8189 user@server
+```
 
 ## Run it with your own PostgreSQL
 
@@ -46,7 +53,7 @@ uv run ruff check .
 ```
 
 The tests start their own temporary PostgreSQL, so there is nothing to set up. The end-to-end
-ones need MediaMTX from `scripts/fetch_mediamtx.py`; set `GODSEYE_SKIP_MEDIA_TESTS=1` to leave them out.
+ones need MediaMTX from `scripts/fetch_mediamtx.py`, a built dashboard and Chrome or Chromium; set `GODSEYE_SKIP_MEDIA_TESTS=1` to leave them out.
 
 ## Cameras
 

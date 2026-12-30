@@ -21,3 +21,10 @@ __pycache__/
 /.local/
 
 *.log
+
+# Dashboard
+node_modules/
+/web/.next/
+/web/out/
+/web/next-env.d.ts
+*.tsbuildinfo

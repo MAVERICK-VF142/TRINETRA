@@ -60,7 +60,7 @@ PyTorch 2.3.0 has no build for it.
 | This repository | MPL-2.0 | Keep |
 | `deep_sort_pytorch` | MIT | Not reused |
 | Bundled YOLOv5 | GPL-3.0 | Not used by `app.py`; do not copy from it |
-| Ultralytics (YOLOv10) | AGPL-3.0 | Would place source-sharing duties on anyone offering GOD'S EYE over a network; not a default dependency |
+| Ultralytics (YOLOv10) | AGPL-3.0 | Would place source-sharing duties on anyone offering TRINETRA over a network; not a default dependency |
 | `torchreid` (OSNet) | MIT | Not needed |
 
 ## What happens to each part
@@ -68,10 +68,10 @@ PyTorch 2.3.0 has no build for it.
 | Part | Decision |
 |---|---|
 | Person and vehicle detection | Rebuilt behind a replaceable model interface |
-| Deep SORT | Replaced by ByteTrack, which needs no appearance model |
-| OSNet | Dropped. Its purpose is recognising the same person again, which we have ruled out across cameras |
+| Deep SORT | Replaced by ByteTrack within a camera; appearance is used only between cameras |
+| OSNet | The idea returns as the God's Eye feature, implemented anew. The old code loaded the model but never used it |
 | Six-strip 360° view | Dropped. It can return later as a proper fisheye or panoramic camera feature |
 | `app.py` and its folders | Removed. Git history keeps them |
 
-Three old issues are still open: #32 (saliency), #36 (no re-ID) and #53 (video report). The first two
-describe code that has been removed. The third overlaps with the planned analytics.
+Three old issues are still open. #36 (no re-ID) is now the central planned feature, #53 (video report) overlaps with the
+planned analytics, and #32 (saliency) describes code that has been removed.

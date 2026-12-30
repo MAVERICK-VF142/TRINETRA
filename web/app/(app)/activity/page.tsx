@@ -1,0 +1,75 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Loaded, Page } from "@/components/ui";
+import { type AuditEntry, useApi } from "@/lib/api";
+import { when } from "@/lib/format";
+
+const ACTIONS: Record<string, string> = {
+  "auth.login": "Signed in",
+  "auth.login_failed": "Failed to sign in",
+  "auth.logout": "Signed out",
+  "auth.password_changed": "Changed their password",
+  "auth.mfa_enabled": "Turned on two-step sign-in",
+  "user.created": "Added a person",
+  "user.updated": "Changed a person",
+  "organization.created": "Added an organisation",
+  "site.created": "Added a site",
+  "site.updated": "Changed a site",
+  "site.networks_authorized": "Changed approved networks",
+  "location.created": "Added a place",
+  "location.deleted": "Removed a place",
+  "camera.created": "Added a camera",
+  "camera.updated": "Changed a camera",
+  "camera.retired": "Retired a camera",
+  "camera.discovery": "Searched for cameras",
+  "camera.viewed": "Watched a camera",
+};
+const SIZE = 100;
+
+function detail(details: Record<string, unknown>) {
+  return Object.entries(details)
+    .filter(([, v]) => v !== null && v !== "")
+    .map(([k, v]) => `${k.replaceAll("_", " ")}: ${typeof v === "object" ? JSON.stringify(v) : v}`)
+    .join(", ");
+}
+
+export default function Activity() {
+  const params = useSearchParams();
+  const action = params.get("action");
+  const before = params.get("before");
+  const query = new URLSearchParams({ limit: String(SIZE), ...(action && { action }), ...(before && { before_id: before }) });
+  const entries = useApi<AuditEntry[]>(`/audit?${query}`);
+  const link = (q: Record<string, string>) => `/activity/?${new URLSearchParams(q)}`;
+  return (
+    <Page title="Activity log">
+      <div className="filters">
+        <nav aria-label="Show">
+          <Link href="/activity/" aria-current={!action || undefined}>Everything</Link>
+          {["camera.viewed", "auth.login_failed", "site.networks_authorized"].map((a) => (
+            <Link key={a} href={link({ action: a })} aria-current={action === a || undefined}>{ACTIONS[a]}</Link>
+          ))}
+        </nav>
+      </div>
+      <Loaded from={entries}>
+        {(list) => list.length === 0 ? <p>Nothing recorded.</p> : (
+          <>
+            <table>
+              <thead><tr><th>When</th><th>Who</th><th>What</th><th>Details</th><th>From</th></tr></thead>
+              <tbody>
+                {list.map((e) => (
+                  <tr key={e.id}>
+                    <td>{when(e.at)}</td><td>{e.actor_email ?? "Not signed in"}</td><td>{ACTIONS[e.action] ?? e.action}</td>
+                    <td className="wrap">{detail(e.details)}</td><td>{e.ip}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {list.length === SIZE && <p><Link className="button" href={link({ ...(action && { action }), before: String(list.at(-1)!.id) })}>Older entries</Link></p>}
+          </>
+        )}
+      </Loaded>
+    </Page>
+  );
+}

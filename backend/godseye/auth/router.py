@@ -196,7 +196,7 @@ def mfa_start(
         raise ApiError(409, "mfa_already_enabled", "Ask an administrator to reset MFA first")
     secret = service.start_totp(principal.user)
     db.commit()
-    uri = pyotp.TOTP(secret).provisioning_uri(principal.user.email, issuer_name="GOD'S EYE")
+    uri = pyotp.TOTP(secret).provisioning_uri(principal.user.email, issuer_name="TRINETRA")
     return MfaStartOut(secret=secret, otpauth_uri=uri)
 
 

@@ -82,7 +82,7 @@ class Processes:
 class Rig:
     def __init__(self, world, tmp_path, processes):
         self.world, self.processes = world, processes
-        self.camera_port, self.api, self.media_api, rtsp, self.hls, webrtc, ice = free_ports(7)
+        self.camera_port, self.api, self.media_api, rtsp, self.hls, self.webrtc, ice = free_ports(7)
         self.camera_yml = tmp_path / "camera.yml"
         self.camera_yml.write_text(CAMERA_YML.format(port=self.camera_port))
         self.log = (tmp_path / "media.log").open("w")
@@ -91,8 +91,11 @@ class Rig:
             "MTX_APIADDRESS": f"127.0.0.1:{self.media_api}",
             "MTX_RTSPADDRESS": f"127.0.0.1:{rtsp}",
             "MTX_HLSADDRESS": f"127.0.0.1:{self.hls}",
-            "MTX_WEBRTCADDRESS": f"127.0.0.1:{webrtc}",
+            "MTX_WEBRTCADDRESS": f"127.0.0.1:{self.webrtc}",
             "MTX_WEBRTCLOCALUDPADDRESS": f"127.0.0.1:{ice}",
+            "MTX_WEBRTCLOCALTCPADDRESS": f"127.0.0.1:{ice}",
+            "MTX_WEBRTCALLOWORIGINS": f"http://127.0.0.1:{self.api}",
+            "MTX_HLSALLOWORIGINS": f"http://127.0.0.1:{self.api}",
         }
 
     def start_media(self):
@@ -146,18 +149,23 @@ class Rig:
 
 
 @pytest.fixture
-def rig(world, app, tmp_path, monkeypatch):
+def rig(world, tmp_path, monkeypatch):
+    from godseye.main import create_app
+
     assert Path(MEDIAMTX).exists(), "MediaMTX is missing: run scripts/fetch_mediamtx.py"
     processes = Processes()
     rig = Rig(world, tmp_path, processes)
     monkeypatch.setenv("GODSEYE_MEDIA_API_URL", f"http://127.0.0.1:{rig.media_api}")
     monkeypatch.setenv("GODSEYE_HLS_PUBLIC_URL", f"http://127.0.0.1:{rig.hls}")
+    monkeypatch.setenv("GODSEYE_WEBRTC_PUBLIC_URL", f"http://127.0.0.1:{rig.webrtc}")
+    monkeypatch.setenv("GODSEYE_WEB_DIR", str(ROOT / "web" / "out"))
     monkeypatch.setenv("GODSEYE_MEDIA_FILES_DIR", str(tmp_path))
     monkeypatch.setenv("GODSEYE_FFMPEG_COMMAND", FFMPEG)
     get_settings.cache_clear()
     world.site.authorized_networks = ["127.0.0.0/30"]
     world.db.commit()
-    server = uvicorn.Server(uvicorn.Config(app, port=rig.api, log_config=None))
+    (ROOT / "web" / "out").mkdir(parents=True, exist_ok=True)
+    server = uvicorn.Server(uvicorn.Config(create_app(), port=rig.api, log_config=None))
     thread = threading.Thread(target=server.run)
     thread.start()
     try:
@@ -235,12 +243,16 @@ def test_wrong_camera_password_never_comes_online(rig, monkeypatch):
     rig.wait_for(camera, "offline")
 
 
-def test_file_source_and_media_server_restart(rig, tmp_path):
+def make_sample(folder):
     subprocess.run(
         f"{FFMPEG} -loglevel error -f lavfi -i testsrc2=size=320x240:rate=10 -t 3 -g 10 "
-        f"-c:v libx264 -preset ultrafast -bf 0 -pix_fmt yuv420p {tmp_path}/sample.mp4".split(),
+        f"-c:v libx264 -preset ultrafast -bf 0 -pix_fmt yuv420p {folder}/sample.mp4".split(),
         check=True,
     )
+
+
+def test_file_source_and_media_server_restart(rig, tmp_path):
+    make_sample(tmp_path)
     camera = rig.add({"type": "file", "filename": "sample.mp4"})
     rig.wait_for(camera, "online")
     rig.processes.stop(rig.media)

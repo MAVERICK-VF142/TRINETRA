@@ -1,6 +1,6 @@
 # Product requirements
 
-GOD'S EYE lets an organisation manage its own cameras, notice events that matter and review what
+TRINETRA lets an organisation manage its own cameras, notice events that matter and review what
 happened, on hardware it controls. Everything here is a target. The [roadmap](IMPLEMENTATION_ROADMAP.md)
 shows what exists.
 
@@ -45,6 +45,15 @@ detection overlays.
 loitering, crowd density, occupancy, camera obstruction, scene change and unusual movement. Each can be switched
 on per camera and has its own confidence threshold and processing rate.
 
+**God's Eye: re-identification.** This is the feature the project is built around.
+
+- Each person seen gets an ID number, such as Person 42.
+- When they appear on another camera at the same site, the system proposes the same ID, with a confidence score.
+- Operators can open a person and see where and when they were seen, search for similar people, and merge or split wrong matches.
+- It works from overall appearance, so a change of clothes starts a new ID. It does not use faces or names.
+- It is switched on per site by an organisation administrator. IDs and appearance data expire after a set time, one day by default.
+- Searches are recorded in the activity log.
+
 **Events.** Three separate records:
 
 | Record | Meaning | Created by |
@@ -67,7 +76,8 @@ rate before it affects live video.
 
 ## Out of scope
 
-- Facial recognition, biometric identification and matching a person's identity between cameras.
+- Facial recognition, and linking an ID to a name or an identity document.
+- Following people between different organisations.
 - Any inference of ethnicity, religion, emotion or similar traits.
 - Automatic action against a person based on AI output.
 - Access to cameras without their owner's authorisation.

@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     # Loopback addresses reach services on the media host. Tests and local demos only.
     allow_loopback_sources: bool = False
 
+    # Folder with the built dashboard. Empty: serve the API only.
+    web_dir: str = ""
+
     cookie_secure: bool = True
     session_idle_minutes: int = 30
     session_absolute_hours: int = 12

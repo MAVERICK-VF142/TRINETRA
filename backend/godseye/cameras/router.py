@@ -1,11 +1,13 @@
 import uuid
-from datetime import datetime
+from collections import Counter
+from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, joinedload
 
 from godseye.audit import service as audit
@@ -26,7 +28,7 @@ from godseye.core import crypto
 from godseye.core.db import get_db, utcnow
 from godseye.core.errors import ApiError, not_found
 from godseye.sites.models import Location, Site
-from godseye.streams.router import heartbeat_limit
+from godseye.streams.supervisor import heartbeat_limit
 
 router = APIRouter(prefix="/api/v1", tags=["cameras"])
 
@@ -203,6 +205,13 @@ def _set_source(camera: Camera, source: Source, site: Site) -> None:
     )
 
 
+def _note_disabled(db: Session, camera: Camera) -> None:
+    now = utcnow()
+    db.add(CameraStateChange(camera_id=camera.id, at=now, state=CameraState.DISABLED))
+    if camera.status:
+        camera.status.state, camera.status.since = CameraState.DISABLED, now
+
+
 def _check_location(db: Session, site_id: uuid.UUID, location_id: uuid.UUID | None) -> None:
     if location_id:
         location = db.get(Location, location_id)
@@ -284,6 +293,73 @@ def create_camera(
     return CameraOut.of(camera, principal)
 
 
+class OverviewOut(BaseModel):
+    cameras: int
+    by_state: dict[CameraState, int]
+    sites: int
+
+
+@router.get("/overview", response_model=OverviewOut)
+def overview(
+    principal: Principal = Depends(require(Permission.CAMERA_READ)), db: Session = Depends(get_db)
+):
+    """Counts for the sites the caller can see. Retired cameras are left out."""
+    query = select(Camera).join(Site).where(principal.site_scope(), Camera.retired_at.is_(None))
+    states = Counter(current_state(c) for c in db.scalars(query.options(joinedload(Camera.status))))
+    sites = db.scalar(select(func.count()).select_from(Site).where(principal.site_scope()))
+    return OverviewOut(cameras=states.total(), by_state=states, sites=sites)
+
+
+class Segment(BaseModel):
+    at: datetime
+    state: CameraState
+
+
+class TimelineOut(BaseModel):
+    start: datetime
+    end: datetime
+    cameras: dict[uuid.UUID, list[Segment]]
+
+
+@router.get("/cameras/timeline", response_model=TimelineOut)
+def timeline(
+    hours: int = Query(24, ge=1, le=24 * 7),
+    camera_id: uuid.UUID | None = None,
+    principal: Principal = Depends(require(Permission.CAMERA_READ)),
+    db: Session = Depends(get_db),
+):
+    """What each camera was doing over the last hours. A segment lasts until the next one.
+    Time before the first segment has no record."""
+    end = utcnow()
+    start = end - timedelta(hours=hours)
+    query = select(Camera).join(Site).where(principal.site_scope(), Camera.retired_at.is_(None))
+    if camera_id:
+        query = query.where(Camera.id == camera_id)
+    cameras = db.scalars(query.options(joinedload(Camera.status))).all()
+    ids = [c.id for c in cameras]
+    change = CameraStateChange
+    before = (
+        select(change)
+        .ext(distinct_on(change.camera_id))
+        .where(change.camera_id.in_(ids), change.at < start)
+        .order_by(change.camera_id, change.at.desc(), change.id.desc())
+    )
+    within = (
+        select(change)
+        .where(change.camera_id.in_(ids), change.at >= start)
+        .order_by(change.at, change.id)
+    )
+    result: dict[uuid.UUID, list[Segment]] = {i: [] for i in ids}
+    for row in [*db.scalars(before), *db.scalars(within)]:
+        result[row.camera_id].append(Segment(at=max(row.at, start), state=row.state))
+    for camera in cameras:
+        # The supervisor may have stopped; do not extend its last word to the present.
+        if current_state(camera) == CameraState.UNKNOWN and camera.status:
+            at = max(camera.status.checked_at, start)
+            result[camera.id].append(Segment(at=at, state=CameraState.UNKNOWN))
+    return TimelineOut(start=start, end=end, cameras=result)
+
+
 @router.get("/cameras/{camera_id}", response_model=CameraOut)
 def read_camera(
     camera_id: uuid.UUID,
@@ -310,8 +386,10 @@ def update_camera(
     if "location_id" in body.model_fields_set:
         _check_location(db, camera.site_id, body.location_id)
         camera.location_id = body.location_id
-    if body.enabled is not None:
+    if body.enabled is not None and body.enabled != camera.enabled:
         camera.enabled = body.enabled
+        if not body.enabled:
+            _note_disabled(db, camera)
     if body.source:
         _set_source(camera, body.source, camera.site)
     details = body.model_dump(mode="json", exclude_unset=True, exclude={"source"})
@@ -336,6 +414,7 @@ def retire_camera(
     if camera.retired_at is None:
         camera.retired_at, camera.enabled = utcnow(), False
         camera.credentials_encrypted = None
+        _note_disabled(db, camera)
         _audit(db, "camera.retired", request, principal, camera, {"name": camera.name})
         db.commit()
 

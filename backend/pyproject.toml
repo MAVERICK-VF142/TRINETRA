@@ -1,7 +1,7 @@
 [project]
 name = "godseye"
 version = "0.1.0"
-description = "GOD'S EYE backend"
+description = "TRINETRA backend"
 requires-python = ">=3.11"
 license = "MPL-2.0"
 dependencies = [
@@ -28,6 +28,7 @@ dev = [
   "ruff>=0.6",
   "imageio-ffmpeg>=0.5",       # ffmpeg binary for synthetic cameras
   "pixeltable-pgserver>=0.7",  # real PostgreSQL for tests, no root or Docker needed
+  "playwright>=1.66.1",
 ]
 
 [build-system]

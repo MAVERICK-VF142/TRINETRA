@@ -31,6 +31,10 @@ HISTORY_KEPT = timedelta(days=90)
 LOCK_ID = 0x60D5E4E
 
 
+def heartbeat_limit() -> timedelta:
+    return timedelta(seconds=max(15, 3 * get_settings().supervisor_interval_seconds))
+
+
 def may_watch(db: Session, auth_session_id: uuid.UUID, camera: Camera | None) -> bool:
     principal = principal_for_session(db, auth_session_id)
     if principal is None or camera is None or not camera.enabled or camera.retired_at:
@@ -47,6 +51,23 @@ class Supervisor:
         self._applied: dict[str, tuple[str, datetime]] = {}
         self._pruned_at = datetime.min.replace(tzinfo=utcnow().tzinfo)
 
+    def _record_gap(self, db: Session, cameras: list[Camera]) -> None:
+        """If nobody was watching for a while, say so in the history instead of implying that
+        the last known state continued."""
+        last = db.get(ServiceHeartbeat, NAME, populate_existing=True)
+        if last is None or utcnow() - last.seen_at <= heartbeat_limit():
+            return
+        for camera in cameras:
+            if camera.status and camera.status.state != CameraState.UNKNOWN:
+                self._change(db, camera, CameraState.UNKNOWN, "Not monitored", last.seen_at)
+
+    def _change(
+        self, db: Session, camera: Camera, state: CameraState, detail: str | None, at: datetime
+    ) -> None:
+        camera.status.state, camera.status.since = state, at
+        db.add(CameraStateChange(camera_id=camera.id, at=at, state=state, detail=detail))
+        log.info("camera state", extra={"camera_id": str(camera.id), "state": state})
+
     def tick(self, db: Session) -> None:
         cameras = db.scalars(
             select(Camera)
@@ -54,6 +75,7 @@ class Supervisor:
             .options(joinedload(Camera.site), joinedload(Camera.status))
             .execution_options(populate_existing=True)
         ).all()
+        self._record_gap(db, cameras)
         try:
             self._reconcile(db, cameras)
             self._check_viewers(db)
@@ -137,10 +159,8 @@ class Supervisor:
         if status is None:
             status = camera.status = CameraStatus(since=now, bytes_received=0, tracks=[])
         if status.state != state:
-            status.since = now
-            db.add(CameraStateChange(camera_id=camera.id, at=now, state=state, detail=detail))
-            log.info("camera state", extra={"camera_id": str(camera.id), "state": state})
-        status.state, status.detail, status.checked_at = state, detail, now
+            self._change(db, camera, state, detail, now)
+        status.detail, status.checked_at = detail, now
         if received is not None:
             status.bytes_received = received
             status.last_data_at = last_data

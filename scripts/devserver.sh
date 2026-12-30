@@ -13,7 +13,14 @@ VENV="$ROOT/backend/.venv"
 
 pg_bin() { echo "$VENV"/lib/python3*/site-packages/pixeltable_pgserver/pginstall18/bin; }
 
-load_env() { set -a; . "$DATA/env"; set +a; }
+load_env() {
+  set -a
+  . "$DATA/env"
+  GODSEYE_WEB_DIR=$([ -f "$ROOT/web/out/index.html" ] && echo "$ROOT/web/out" || true)
+  MTX_WEBRTCALLOWORIGINS="http://127.0.0.1:8000,http://localhost:8000"
+  MTX_HLSALLOWORIGINS="$MTX_WEBRTCALLOWORIGINS"
+  set +a
+}
 
 setup() {
   mkdir -p "$DATA"/{run,log,media-files} && chmod 700 "$DATA"
