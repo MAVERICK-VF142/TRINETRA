@@ -5,8 +5,8 @@
 GOD'S EYE is the successor to TRINETRA, a 2024 experiment in tracking objects in 360° video.
 We are rebuilding it from scratch and reusing none of the old code.
 
-> **Status: early development, not usable yet.** Accounts, roles, sites and the audit
-> log work through the API. There are no cameras, video or web interface yet. The [status table](#status) shows where each part stands.
+> **Status: early development, not usable yet.** Accounts, sites, cameras and live
+> streams work through the API. There is no web interface, AI, alerting or recording yet. The [status table](#status) shows where each part stands.
 
 ## What we are building
 
@@ -53,8 +53,8 @@ More detail is in [Target architecture](docs/TARGET_ARCHITECTURE.md).
 |---|---|---|
 | 1 | Audit, requirements and architecture | Done |
 | 2 | Backend, database, sign-in, roles, audit log | Done: see [backend](backend/README.md) |
-| 3 | Camera registration and live streams | Next; the MediaMTX approach has been tried with a synthetic camera |
-| 4 | Live dashboard | Planned |
+| 3 | Camera registration and live streams | Done with synthetic cameras; not yet tried on real camera hardware |
+| 4 | Live dashboard | Next |
 | 5 | AI detection and tracking | Planned |
 | 6 | Events, alerts and incidents | Planned |
 | 7 | Recording and playback | Planned |

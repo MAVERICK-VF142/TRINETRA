@@ -1,0 +1,35 @@
+# MediaMTX settings for GOD'S EYE, written for MediaMTX 1.23.
+# The stream supervisor adds camera paths through the control API; do not list them here.
+# Any setting can be overridden by an environment variable, for example MTX_APIADDRESS.
+
+logLevel: info
+logDestinations: [stdout]
+
+# Every action, including use of the control API, is checked with the backend.
+authMethod: http
+authHTTPAddress: http://127.0.0.1:8000/internal/media/auth
+
+# Never expose the control API or RTSP outside this machine or its private network.
+api: true
+apiAddress: 127.0.0.1:9997
+rtsp: true
+rtspAddress: 127.0.0.1:8554
+rtspTransports: [tcp]
+
+# What browsers connect to. Put a TLS reverse proxy in front before using it over a network.
+webrtc: true
+webrtcAddress: 127.0.0.1:8889
+webrtcLocalUDPAddress: 127.0.0.1:8189
+webrtcAllowOrigins: []
+hls: true
+hlsAddress: 127.0.0.1:8888
+hlsAllowOrigins: []
+
+rtmp: false
+srt: false
+moq: false
+playback: false
+metrics: false
+pprof: false
+
+paths: {}

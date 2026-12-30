@@ -9,12 +9,14 @@ from sqlalchemy.orm import Session
 
 from godseye.audit.router import router as audit_router
 from godseye.auth.router import router as auth_router
+from godseye.cameras.router import router as cameras_router
 from godseye.core import errors
 from godseye.core import logging as app_logging
 from godseye.core.config import get_settings
 from godseye.core.db import get_db
 from godseye.core.errors import ApiError
 from godseye.sites.router import router as sites_router
+from godseye.streams.router import router as streams_router
 
 log = logging.getLogger("godseye.access")
 
@@ -66,7 +68,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="GOD'S EYE API", version="0.1.0")
     errors.install(app)
     app.add_middleware(RequestContext)
-    for router in (auth_router, sites_router, audit_router):
+    for router in (auth_router, sites_router, cameras_router, streams_router, audit_router):
         app.include_router(router)
 
     @app.get("/health/live", tags=["health"])

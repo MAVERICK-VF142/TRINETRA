@@ -29,6 +29,22 @@ class Settings(BaseSettings):
     database_url: SecretStr
     # Encrypts stored secrets (MFA now, camera credentials later).
     credential_keys: SecretStr
+    # Signs playback tokens and the per-camera publishing passwords.
+    signing_secret: SecretStr
+    # The backend's own password for the media server's control API.
+    media_api_password: SecretStr
+
+    media_api_url: str = "http://127.0.0.1:9997"
+    # Addresses at which browsers reach the media server.
+    webrtc_public_url: str = "http://127.0.0.1:8889"
+    hls_public_url: str = "http://127.0.0.1:8888"
+    # Test footage folder and ffmpeg command, as the media server sees them.
+    media_files_dir: str = "/media-files"
+    ffmpeg_command: str = "ffmpeg"
+    playback_token_seconds: int = 60
+    supervisor_interval_seconds: float = 5.0
+    # Loopback addresses reach services on the media host. Tests and local demos only.
+    allow_loopback_sources: bool = False
 
     cookie_secure: bool = True
     session_idle_minutes: int = 30
@@ -41,6 +57,13 @@ class Settings(BaseSettings):
     @classmethod
     def _check_keys(cls, value: SecretStr) -> SecretStr:
         parse_credential_keys(value.get_secret_value())
+        return value
+
+    @field_validator("signing_secret", "media_api_password")
+    @classmethod
+    def _check_secret(cls, value: SecretStr) -> SecretStr:
+        if len(value.get_secret_value()) < 32:
+            raise ValueError("must be at least 32 characters; run 'godseye generate-secrets'")
         return value
 
 

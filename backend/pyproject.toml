@@ -14,6 +14,8 @@ dependencies = [
   "argon2-cffi>=23.1",
   "cryptography>=43",
   "pyotp>=2.9",
+  "httpx>=0.27",
+  "defusedxml>=0.7.1",
 ]
 
 [project.scripts]
@@ -24,7 +26,7 @@ dev = [
   "pytest>=8",
   "pytest-xdist>=3.6",
   "ruff>=0.6",
-  "httpx>=0.27",
+  "imageio-ffmpeg>=0.5",       # ffmpeg binary for synthetic cameras
   "pixeltable-pgserver>=0.7",  # real PostgreSQL for tests, no root or Docker needed
 ]
 
@@ -45,3 +47,4 @@ ignore = ["B008"]  # FastAPI's Depends() defaults
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["media: needs MediaMTX, installed by scripts/fetch_mediamtx.py"]

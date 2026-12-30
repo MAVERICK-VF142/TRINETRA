@@ -1,11 +1,24 @@
 # GOD'S EYE backend
 
-Sign-in with MFA, roles, users, organisations, sites, buildings, floors and zones, approved camera networks and an
-audit log. Cameras and video come next; see the [roadmap](../docs/IMPLEMENTATION_ROADMAP.md).
+Sign-in with MFA, roles, users, organisations, sites, approved camera networks, an audit log, cameras and live streams.
+See the [roadmap](../docs/IMPLEMENTATION_ROADMAP.md) for what is still missing.
 
-## Run it for development
+## Quick start on Linux
 
-You need Python 3.11 or newer, [uv](https://docs.astral.sh/uv/) and PostgreSQL. From this folder:
+This keeps the database, Python, caches and logs inside the project folder. Put the
+[uv](https://docs.astral.sh/uv/) binary on your `PATH` or in `.tools/`, then run from the top folder:
+
+```bash
+scripts/devserver.sh setup
+scripts/devserver.sh start
+scripts/devserver.sh cli create-admin you@example.com
+```
+
+`scripts/devserver.sh stop` stops everything. After that, deleting the folder removes it all.
+
+## Run it with your own PostgreSQL
+
+You need Python 3.11 or newer, uv and PostgreSQL. From this folder:
 
 ```bash
 uv sync
@@ -14,6 +27,13 @@ uv run godseye generate-secrets      # paste the output into .env, and set the d
 uv run alembic upgrade head
 uv run godseye create-admin you@example.com
 uv run uvicorn godseye.main:create_app --factory
+```
+
+Live video needs two more processes, each in its own terminal in the top folder and this folder respectively:
+
+```bash
+python3 scripts/fetch_mediamtx.py && .tools/mediamtx deploy/mediamtx.yml
+uv run godseye supervisor
 ```
 
 Interactive API documentation is then at <http://127.0.0.1:8000/docs>. Production deployment is not covered yet.
@@ -25,10 +45,23 @@ uv run pytest -n 2
 uv run ruff check .
 ```
 
-The tests start their own temporary PostgreSQL, so there is nothing to set up.
+The tests start their own temporary PostgreSQL, so there is nothing to set up. The end-to-end
+ones need MediaMTX from `scripts/fetch_mediamtx.py`; set `GODSEYE_SKIP_MEDIA_TESTS=1` to leave them out.
+
+## Cameras
+
+1. An organisation administrator approves the site's camera networks: `PUT /api/v1/sites/{id}/authorized-networks`.
+2. A site administrator finds cameras with `POST /api/v1/sites/{id}/onvif/discover`, or already knows the address.
+3. `POST /api/v1/cameras` registers one. The source can be `rtsp`, `vendor` (Hikvision, Dahua, Axis), `onvif`, `usb` or `file`.
+4. Its `state` becomes `online` within a few seconds if the stream works.
+5. `POST /api/v1/cameras/{id}/playback` returns WebRTC and HLS addresses and a token, which the player sends as `Authorization: Bearer`.
+
+Cameras must be given by IP address. A `file` source plays a video from the media files folder on repeat, for testing.
 
 ## Good to know
 
+- **Block `/internal/` at your reverse proxy.** Only the media server should reach it.
+- **The media server holds camera passwords in memory**, and ffmpeg's command line shows the publishing password of a USB or file camera to other users of that machine. Do not share the media host with people you do not trust.
 - **Browsers** use an HttpOnly cookie, and must send an `X-GodsEye-CSRF` header (any value) with every write.
 - **Other clients** send the token from `/api/v1/auth/login` as `Authorization: Bearer <token>`.
 - **Losing the credential key** makes stored secrets unreadable. Back it up separately from the database.

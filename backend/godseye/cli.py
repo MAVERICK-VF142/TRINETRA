@@ -11,6 +11,8 @@ from sqlalchemy import func, select
 def generate_secrets() -> None:
     key = base64.b64encode(secrets.token_bytes(32)).decode()
     print(f"GODSEYE_CREDENTIAL_KEYS=k1:{key}")
+    print(f"GODSEYE_SIGNING_SECRET={secrets.token_hex(32)}")
+    print(f"GODSEYE_MEDIA_API_PASSWORD={secrets.token_hex(32)}")
 
 
 def create_admin(email: str, name: str) -> None:
@@ -53,9 +55,14 @@ def main() -> None:
     admin = commands.add_parser("create-admin", help="create a super administrator")
     admin.add_argument("email")
     admin.add_argument("--name", default="Administrator")
+    commands.add_parser("supervisor", help="keep the media server in step with the cameras")
     args = parser.parse_args()
     if args.command == "generate-secrets":
         generate_secrets()
+    elif args.command == "supervisor":
+        from godseye.streams.supervisor import run
+
+        run()
     else:
         create_admin(args.email, args.name)
 

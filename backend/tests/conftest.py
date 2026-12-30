@@ -5,6 +5,9 @@ from pathlib import Path
 
 os.environ |= {
     "GODSEYE_CREDENTIAL_KEYS": "k1:" + base64.b64encode(b"t" * 32).decode(),
+    "GODSEYE_SIGNING_SECRET": "s" * 32,
+    "GODSEYE_MEDIA_API_PASSWORD": "m" * 32,
+    "GODSEYE_ALLOW_LOOPBACK_SOURCES": "true",  # the synthetic cameras run on this machine
     "GODSEYE_ARGON2_TIME_COST": "1",
     "GODSEYE_ARGON2_MEMORY_KIB": "64",
 }

@@ -6,14 +6,22 @@ Each phase ends with working, tested software. A phase is done when its exit che
 |---|---|---|---|
 | 1. Audit and design | These documents | Direction agreed | Done |
 | 2. Backend foundation | Database, sign-in, MFA, roles, sites, audit log | Each role is tested against what it must not do | Done |
-| 3. Cameras and streams | Registration, ONVIF, encrypted credentials, health, playback tokens | A synthetic camera is registered, watched, unplugged and recovered in an automated test | Next |
-| 4. Live dashboard | Overview, camera grid, administration | An operator can do the daily work without the API | Planned |
+| 3. Cameras and streams | Registration, ONVIF, encrypted credentials, health, playback tokens | A synthetic camera is registered, watched, unplugged and recovered in an automated test | Done |
+| 4. Live dashboard | Overview, camera grid, administration | An operator can do the daily work without the API | Next |
 | 5. AI detection | Workers, YOLOX, ByteTrack, per-camera settings | Published benchmarks; overload does not affect live video | Planned |
 | 6. Events and alerts | Rules, merging, routing, incidents | Repeated detections produce one alert | Planned |
 | 7. Recording | Policies, retention, playback, export | Expired footage is shown to be deleted | Planned |
 | 8. Gateways | Offline operation, sync, gateway identity | A site is cut off, reconnected, and has no lost or duplicate events | Planned |
 | 9. Hardening | Security review, load and failure tests | No open high-severity findings | Planned |
 | 10. Production | Deployment, backup, upgrade, full guides | A clean machine is installed and restored using the guide alone | Planned |
+
+### What Phase 3 has not proved
+
+- **No real camera has been connected.** RTSP was tested with a synthetic camera, and ONVIF with a simulated device.
+- **USB cameras** are supported in the code but have not been tried with a device.
+- **Hikvision, Dahua and Axis** addresses follow the published patterns and have not been tried on their hardware.
+- **WebRTC** was checked by hand in Chrome on one machine. The automated tests cover HLS.
+- **H.265** streams are reported as such, but there is no warning yet that some browsers cannot play them.
 
 ## Order of work
 

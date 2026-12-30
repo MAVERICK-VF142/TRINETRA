@@ -1,8 +1,8 @@
 # Security and privacy
 
 A camera platform is a tempting target and can harm people if misused. These are the rules the design must follow.
-**They are requirements, and most are not built yet.** Sign-in protection, MFA, roles, approved networks and the audit log exist
-in the backend. Everything involving cameras or video is still to come; the [roadmap](IMPLEMENTATION_ROADMAP.md) shows progress.
+**They are requirements, and most are not built yet.** Sign-in protection, MFA, roles, approved networks, the audit log,
+encrypted camera credentials and access checks on live video exist. Recording, evidence, gateways and TLS deployment are still to come; the [roadmap](IMPLEMENTATION_ROADMAP.md) shows progress.
 
 ## What we protect against
 

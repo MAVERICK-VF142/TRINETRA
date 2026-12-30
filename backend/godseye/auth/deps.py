@@ -75,3 +75,9 @@ def get_site(db: Session, principal: Principal, site_id: uuid.UUID) -> Site:
     if site is None:
         raise not_found("Site")
     return site
+
+
+def principal_for_session(db: Session, session_id: uuid.UUID) -> Principal | None:
+    """Rebuild a principal outside a request. None once the session has ended."""
+    session = db.get(AuthSession, session_id)
+    return Principal(session.user, session) if service.is_live(session) else None

@@ -18,5 +18,6 @@ __pycache__/
 *.onnx
 /recordings/
 /.tools/
+/.local/
 
 *.log
