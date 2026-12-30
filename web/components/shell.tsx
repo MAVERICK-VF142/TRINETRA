@@ -16,6 +16,7 @@ export function useMe() {
 const NAV = [
   { href: "/", label: "Overview", needs: "camera:read" },
   { href: "/live/", label: "Live", needs: "camera:view_live" },
+  { href: "/gods-eye/", label: "God's Eye", needs: "person:search" },
   { href: "/cameras/", label: "Cameras", needs: "camera:read" },
   { href: "/sites/", label: "Sites", needs: "site:read" },
   { href: "/people/", label: "People", needs: "user:manage" },

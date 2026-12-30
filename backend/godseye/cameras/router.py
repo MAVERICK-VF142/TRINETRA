@@ -93,6 +93,7 @@ class CameraIn(BaseModel):
     location_id: uuid.UUID | None = None
     name: Name
     enabled: bool = True
+    detect_people: bool = False
     source: Source
 
 
@@ -100,6 +101,7 @@ class CameraPatch(BaseModel):
     name: Name | None = None
     location_id: uuid.UUID | None = None
     enabled: bool | None = None
+    detect_people: bool | None = None
     source: Source | None = None
 
 
@@ -115,6 +117,7 @@ class CameraOut(BaseModel):
     source_host: str | None
     has_credentials: bool
     enabled: bool
+    detect_people: bool
     created_at: datetime
     state: CameraState
     state_detail: str | None
@@ -138,6 +141,7 @@ class CameraOut(BaseModel):
             source_host=host if principal.can(Permission.CAMERA_MANAGE) else None,
             has_credentials=camera.credentials_encrypted is not None,
             enabled=camera.enabled,
+            detect_people=camera.detect_people,
             created_at=camera.created_at,
             state=state,
             state_detail=status.detail if observed else None,
@@ -283,6 +287,7 @@ def create_camera(
         location_id=body.location_id,
         name=body.name,
         enabled=body.enabled,
+        detect_people=body.detect_people,
     )
     _set_source(camera, body.source, site)
     db.add(camera)
@@ -390,6 +395,8 @@ def update_camera(
         camera.enabled = body.enabled
         if not body.enabled:
             _note_disabled(db, camera)
+    if body.detect_people is not None:
+        camera.detect_people = body.detect_people
     if body.source:
         _set_source(camera, body.source, camera.site)
     details = body.model_dump(mode="json", exclude_unset=True, exclude={"source"})

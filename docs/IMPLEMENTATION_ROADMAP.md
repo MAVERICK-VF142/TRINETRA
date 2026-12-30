@@ -8,8 +8,8 @@ Each phase ends with working, tested software. A phase is done when its exit che
 | 2. Backend foundation | Database, sign-in, MFA, roles, sites, audit log | Each role is tested against what it must not do | Done |
 | 3. Cameras and streams | Registration, ONVIF, encrypted credentials, health, playback tokens | A synthetic camera is registered, watched, unplugged and recovered in an automated test | Done |
 | 4. Live dashboard | Overview, camera grid, administration | An operator can do the daily work without the API | Done |
-| 5. AI detection and God's Eye | Workers, detection, tracking, person IDs across cameras | Published speed and matching accuracy; overload does not affect live video | In progress |
-| 6. Events and alerts | Rules, merging, routing, incidents | Repeated detections produce one alert | Planned |
+| 5. AI detection and God's Eye | Workers, detection, tracking, person IDs across cameras | Published speed and matching accuracy; overload does not affect live video | Done for people; vehicles come with Phase 6 |
+| 6. Events and alerts | Rules, merging, routing, incidents | Repeated detections produce one alert | Next |
 | 7. Recording | Policies, retention, playback, export | Expired footage is shown to be deleted | Planned |
 | 8. Gateways | Offline operation, sync, gateway identity | A site is cut off, reconnected, and has no lost or duplicate events | Planned |
 | 9. Hardening | Security review, load and failure tests | No open high-severity findings | Planned |
@@ -20,13 +20,11 @@ Each phase ends with working, tested software. A phase is done when its exit che
 - **No real camera has been connected.** RTSP was tested with a synthetic camera, and ONVIF with a simulated device.
 - **USB cameras** are supported in the code but have not been tried with a device.
 - **Hikvision, Dahua and Axis** addresses follow the published patterns and have not been tried on their hardware.
-- **WebRTC** was checked by hand in Chrome on one machine. The automated tests cover HLS.
-- **H.265** streams are reported as such, but there is no warning yet that some browsers cannot play them.
 
 ### Left out of Phase 4
 
 The site map, because map images normally come from an outside service that would learn where the sites are. It will come
-with event locations in Phase 6. Detection overlays need Phase 5.
+with event locations in Phase 6.
 
 ## Order of work
 
@@ -54,8 +52,7 @@ feeds or cameras we do not own.
 
 ## Starting hardware
 
-The first AI test machine is planned to have 8 GB of RAM and an NVIDIA GTX 1650. Phase 5 will benchmark it
-and size the default models to fit it. Until then, development uses generated video.
+The first AI test machine has 8 GB of RAM and an NVIDIA GTX 1650. Its measured speed is in the [AI engine](AI_ENGINE.md#speed) guide.
 
 Planning estimates for development, not measured requirements: a 4-core CPU, 8 GB of RAM and an SSD for a few
 cameras, plus an NVIDIA GPU for AI on many. Recording storage depends on bitrate:

@@ -1,6 +1,7 @@
 import base64
 import binascii
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -45,6 +46,13 @@ class Settings(BaseSettings):
     supervisor_interval_seconds: float = 5.0
     # Loopback addresses reach services on the media host. Tests and local demos only.
     allow_loopback_sources: bool = False
+
+    # Finding people in the video. The worker reads streams from the media server.
+    media_rtsp_url: str = "rtsp://127.0.0.1:8554"
+    models_dir: str = "models"
+    detector_model: str = "yolox_s"
+    vision_device: Literal["cpu", "cuda"] = "cpu"
+    vision_fps: float = 5.0  # pictures examined per second and camera
 
     # Folder with the built dashboard. Empty: serve the API only.
     web_dir: str = ""

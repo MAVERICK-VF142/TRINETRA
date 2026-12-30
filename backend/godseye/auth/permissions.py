@@ -20,19 +20,28 @@ class Permission(StrEnum):
     CAMERA_MANAGE = "camera:manage"
     CAMERA_VIEW_LIVE = "camera:view_live"
     AUDIT_READ = "audit:read"
+    # See the people followed between cameras, and correct wrong matches.
+    PERSON_SEARCH = "person:search"
+    REID_MANAGE = "reid:manage"
 
 
 P = Permission
 _VIEWER = {P.SITE_READ, P.CAMERA_READ, P.CAMERA_VIEW_LIVE}
-_SITE_ADMIN = _VIEWER | {P.CAMERA_MANAGE}
-_ORG_ADMIN = _SITE_ADMIN | {P.USER_MANAGE, P.SITE_MANAGE, P.NETWORK_AUTHORIZE, P.AUDIT_READ}
+_OPERATOR = _VIEWER | {P.PERSON_SEARCH}
+_SITE_ADMIN = _OPERATOR | {P.CAMERA_MANAGE}
+_ORG_ADMIN = _SITE_ADMIN | {
+    P.USER_MANAGE,
+    P.SITE_MANAGE,
+    P.NETWORK_AUTHORIZE,
+    P.REID_MANAGE,
+    P.AUDIT_READ,
+}
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.SUPER_ADMIN: frozenset(Permission),
     Role.ORG_ADMIN: frozenset(_ORG_ADMIN),
     Role.SITE_ADMIN: frozenset(_SITE_ADMIN),
-    # Same as viewer until events and incidents exist (Phase 6).
-    Role.OPERATOR: frozenset(_VIEWER),
+    Role.OPERATOR: frozenset(_OPERATOR),
     # Auditors review who did what. They do not watch video.
     Role.AUDITOR: frozenset({P.SITE_READ, P.CAMERA_READ, P.AUDIT_READ}),
     Role.VIEWER: frozenset(_VIEWER),

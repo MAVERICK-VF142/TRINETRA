@@ -36,6 +36,10 @@ class Site(IdMixin, CreatedMixin, Base):
     longitude: Mapped[float | None]
     # CIDRs in which cameras may be discovered and registered. Empty means none.
     authorized_networks: Mapped[list[str]] = mapped_column(ARRAY(String(43)), default=list)
+    # Re-identification: recognising the same person again on this site's cameras.
+    reid_enabled: Mapped[bool] = mapped_column(default=False)
+    reid_keep_hours: Mapped[int] = mapped_column(default=24)
+    last_person_number: Mapped[int] = mapped_column(default=0)
 
 
 class Location(IdMixin, CreatedMixin, Base):

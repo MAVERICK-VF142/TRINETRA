@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useMe } from "@/components/shell";
 import { Loaded, Page } from "@/components/ui";
 import { type Location, type Site, useApi } from "@/lib/api";
+import { count } from "@/lib/format";
 
 export default function SitePage() {
   const id = useSearchParams().get("id");
@@ -28,6 +29,9 @@ export default function SitePage() {
             <h2>Approved camera networks</h2>
             <p>{s.authorized_networks.join(", ") || "None. Network cameras can be added only after a network is approved."}</p>
             {can("network:authorize") && <p><Link className="button" href={`/sites/networks/?id=${id}`}>Change networks</Link></p>}
+            <h2>God&apos;s Eye</h2>
+            <p>{s.reid_enabled ? `On. People are forgotten ${count(s.reid_keep_hours, "hour")} after they were last seen.` : "Off. People are not followed between this site's cameras."}</p>
+            {can("reid:manage") && <p><Link className="button" href={`/sites/reidentification/?id=${id}`}>Change God&apos;s Eye</Link></p>}
           </>
         )}
       </Loaded>

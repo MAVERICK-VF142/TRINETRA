@@ -28,7 +28,7 @@ We are not splitting the backend into microservices. Only video processing needs
 | ONNX Runtime for detection | Runs on CPU and NVIDIA without installing PyTorch on every worker | MIT |
 | YOLOX as the first model | Permissive license and small variants suited to CPUs | Apache-2.0 |
 | ByteTrack | Follows people within one camera using movement alone | MIT |
-| OSNet through ONNX | Turns a picture of a person into numbers that can be compared between cameras | MIT code; the terms of the published weights must be checked before commercial use |
+| Youtu ReID through ONNX | Turns a picture of a person into numbers that can be compared between cameras | Apache-2.0; its training data must be checked before commercial use, see [AI engine](AI_ENGINE.md#models-and-licences) |
 | Next.js and TypeScript | Command centre | MIT, Apache-2.0 |
 
 **go2rtc** (MIT) is a good alternative, strong on unusual camera protocols. We start with MediaMTX alone
@@ -69,8 +69,8 @@ We tried this contract against MediaMTX 1.23.0 with a synthetic camera. Three re
 
 1. The worker detects people and ByteTrack follows each one within a camera.
 2. For each track it keeps a few of the clearest views and turns them into an appearance vector.
-3. The backend compares that vector with recent people at the same site. A close match gets the same person ID; otherwise a new one is made.
-4. Time and place count too: nobody is matched to two distant cameras at the same moment, while cameras with overlapping views are listed as exceptions.
+3. The worker compares that vector with recent people at the same site. A close match gets the same person ID; otherwise a new one is made.
+4. Two people in the same picture never get the same ID. The same moment on two cameras is allowed, because their views may overlap.
 5. The score is stored with every match. Unclear matches are shown as suggestions, not merged.
 
 Vectors stay at the site, are deleted when they expire, and are never compared between organisations.
@@ -90,5 +90,4 @@ Retired cameras keep their record so that old evidence still makes sense, but th
 
 ## Capacity
 
-We have no measurements yet, so we make no claims. Phase 5 will benchmark CPU-only, small-GPU and
-large-GPU machines and publish the method with the results.
+Measured so far: one machine with a small graphics card, in the [AI engine](AI_ENGINE.md#speed) guide. We make no claims beyond that.

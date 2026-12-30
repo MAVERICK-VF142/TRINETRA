@@ -16,6 +16,8 @@ pg_bin() { echo "$VENV"/lib/python3*/site-packages/pixeltable_pgserver/pginstall
 load_env() {
   set -a
   . "$DATA/env"
+  GODSEYE_MODELS_DIR="$DATA/models"
+  GODSEYE_VISION_DEVICE=$([ "$(cat "$DATA/ai")" = vision-gpu ] && echo cuda || echo cpu)
   GODSEYE_WEB_DIR=$([ -f "$ROOT/web/out/index.html" ] && echo "$ROOT/web/out" || true)
   MTX_WEBRTCALLOWORIGINS="http://127.0.0.1:8000,http://localhost:8000"
   MTX_HLSALLOWORIGINS="$MTX_WEBRTCALLOWORIGINS"
@@ -25,7 +27,12 @@ load_env() {
 setup() {
   mkdir -p "$DATA"/{run,log,media-files} && chmod 700 "$DATA"
   command -v uv >/dev/null || { echo "uv is needed: put its binary in $ROOT/.tools"; exit 1; }
-  (cd "$ROOT/backend" && uv sync --frozen)
+  # The graphics card version of the AI runtime is about 4 GB, so it is used only where it helps.
+  local ai=vision
+  command -v nvidia-smi >/dev/null && nvidia-smi >/dev/null 2>&1 && ai=vision-gpu
+  (cd "$ROOT/backend" && UV_HTTP_TIMEOUT=300 uv sync --frozen --extra "$ai")
+  echo "$ai" >"$DATA/ai"
+  "$VENV/bin/python" "$ROOT/scripts/fetch_models.py" "$DATA/models"
   [ -x "$ROOT/.tools/mediamtx" ] || "$VENV/bin/python" "$ROOT/scripts/fetch_mediamtx.py"
   if [ ! -f "$DATA/env" ]; then
     (
@@ -65,6 +72,7 @@ start() {
   launch api "$VENV/bin/uvicorn" godseye.main:create_app --factory --host 127.0.0.1 --port 8000
   launch media "$ROOT/.tools/mediamtx" "$ROOT/deploy/mediamtx.yml"
   launch supervisor "$VENV/bin/godseye" supervisor
+  launch vision "$VENV/bin/godseye" vision
   for _ in $(seq 50); do
     curl -sf http://127.0.0.1:8000/health/ready >/dev/null && break
     sleep 0.2
@@ -73,7 +81,7 @@ start() {
 }
 
 stop() {
-  for name in supervisor media api; do
+  for name in vision supervisor media api; do
     if running "$name"; then
       kill "$(cat "$DATA/run/$name.pid")"
       for _ in $(seq 50); do running "$name" || break; sleep 0.2; done
@@ -85,7 +93,7 @@ stop() {
 }
 
 status() {
-  for name in api media supervisor; do
+  for name in api media supervisor vision; do
     running "$name" && echo "$name: running" || echo "$name: stopped"
   done
   "$(pg_bin)/pg_ctl" -D "$DATA/pg" status >/dev/null && echo "database: running" || echo "database: stopped"

@@ -3,6 +3,7 @@ from alembic import context
 import godseye.audit.models
 import godseye.auth.models
 import godseye.cameras.models
+import godseye.people.models
 import godseye.sites.models
 import godseye.streams.models  # noqa: F401  (imports register the tables)
 from godseye.core.db import Base, get_engine

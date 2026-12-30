@@ -7,8 +7,8 @@ and recognises them again on the next camera, so an operator sees one path throu
 
 TRINETRA began in 2024 as an experiment in tracking objects in 360° video. It is being rebuilt from scratch, reusing none of that code.
 
-> **Status: early development, not usable yet.** Accounts, sites, cameras, live video
-> and the web dashboard work. AI, re-identification, alerts and recording do not exist yet. The [status table](#status) shows where each part stands.
+> **Status: early development, not usable yet.** Accounts, sites, cameras, live video,
+> the web dashboard and following people between cameras work. Alerts and recording do not exist yet. The [status table](#status) shows where each part stands.
 
 ## What we are building
 
@@ -59,8 +59,8 @@ More detail is in [Target architecture](docs/TARGET_ARCHITECTURE.md).
 | 2 | Backend, database, sign-in, roles, audit log | Done: see [backend](backend/README.md) |
 | 3 | Camera registration and live streams | Done with synthetic cameras; not yet tried on real camera hardware |
 | 4 | Live dashboard | Done, except the site map |
-| 5 | AI detection and God's Eye re-identification | In progress |
-| 6 | Events, alerts and incidents | Planned |
+| 5 | AI detection and God's Eye re-identification | Done for people: see [measured accuracy](docs/AI_ENGINE.md#accuracy) |
+| 6 | Events, alerts and incidents | Next |
 | 7 | Recording and playback | Planned |
 | 8 | Gateways and multiple sites | Planned |
 | 9 | Security hardening | Planned |
@@ -75,6 +75,7 @@ A part is marked done only when it is in the repository and its tests pass.
 | [Product requirements](docs/PRODUCT_REQUIREMENTS.md) | Who it is for, what it must do, what is out of scope |
 | [Target architecture](docs/TARGET_ARCHITECTURE.md) | Components, technology choices and the reasons for them |
 | [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md) | The ten phases, what finishes each one, and the main risks |
+| [AI engine](docs/AI_ENGINE.md) | How people are found and followed, measured accuracy and speed, model licences |
 | [Security and privacy](docs/SECURITY_AND_PRIVACY.md) | Threats, controls, roles and privacy rules |
 | [Audit of the old project](docs/EXISTING_PROJECT_AUDIT.md) | What TRINETRA did, what was broken, and why we are starting again |
 

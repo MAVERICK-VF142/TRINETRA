@@ -89,6 +89,8 @@ class SiteOut(_Out):
     latitude: float | None
     longitude: float | None
     authorized_networks: list[str]
+    reid_enabled: bool
+    reid_keep_hours: int
 
 
 class NetworksIn(BaseModel):

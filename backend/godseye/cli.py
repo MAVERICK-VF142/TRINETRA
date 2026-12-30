@@ -56,11 +56,16 @@ def main() -> None:
     admin.add_argument("email")
     admin.add_argument("--name", default="Administrator")
     commands.add_parser("supervisor", help="keep the media server in step with the cameras")
+    commands.add_parser("vision", help="find and follow people in live video")
     args = parser.parse_args()
     if args.command == "generate-secrets":
         generate_secrets()
     elif args.command == "supervisor":
         from godseye.streams.supervisor import run
+
+        run()
+    elif args.command == "vision":
+        from godseye.vision.worker import run
 
         run()
     else:

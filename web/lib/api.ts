@@ -16,6 +16,7 @@ export interface Camera {
   source_host: string | null;
   has_credentials: boolean;
   enabled: boolean;
+  detect_people: boolean;
   state: CameraState;
   state_detail: string | null;
   state_since: string | null;
@@ -30,6 +31,8 @@ export interface Site {
   latitude: number | null;
   longitude: number | null;
   authorized_networks: string[];
+  reid_enabled: boolean;
+  reid_keep_hours: number;
 }
 export interface Location {
   id: string;
@@ -59,6 +62,34 @@ export interface Timeline {
   cameras: Record<string, { at: string; state: CameraState }[]>;
 }
 export interface Playback { token: string; webrtc_url: string; hls_url: string }
+export interface PersonSummary {
+  id: string;
+  site_id: string;
+  number: number;
+  first_seen: string;
+  last_seen: string;
+  sightings: number;
+  cameras: number;
+  picture_of: string | null;
+}
+export interface SimilarPerson extends PersonSummary { score: number }
+export interface PersonRef { id: string; number: number }
+export interface Sighting {
+  id: string;
+  camera_id: string;
+  camera_name: string;
+  started_at: string;
+  ended_at: string;
+  match_score: number | null;
+  suggested_person: PersonRef | null;
+  suggested_score: number | null;
+  corrected: boolean;
+}
+export interface PersonDetail extends PersonSummary { path: Sighting[] }
+export interface Detections {
+  at: string | null;
+  boxes: { box: [number, number, number, number]; sighting_id: string; person: PersonRef | null }[];
+}
 export interface AuditEntry {
   id: number;
   at: string;

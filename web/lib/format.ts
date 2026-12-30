@@ -31,7 +31,7 @@ export const ROLES: Record<Role, { label: string; about: string }> = {
   super_admin: { label: "Super administrator", about: "Runs the whole installation" },
   org_admin: { label: "Organisation administrator", about: "Manages every site, camera and person" },
   site_admin: { label: "Site administrator", about: "Manages cameras at chosen sites" },
-  operator: { label: "Security operator", about: "Watches cameras at chosen sites" },
+  operator: { label: "Security operator", about: "Watches cameras and follows people at chosen sites" },
   auditor: { label: "Auditor", about: "Reads the activity log; cannot watch video" },
   viewer: { label: "Viewer", about: "Watches cameras at chosen sites" },
 };
@@ -47,6 +47,14 @@ export function ago(iso: string): string {
     s < 3600 ? [s / 60, "minute"] : s < 86400 ? [s / 3600, "hour"] : [s / 86400, "day"];
   const whole = Math.floor(n as number);
   return `${whole} ${unit}${whole === 1 ? "" : "s"}`;
+}
+
+const seconds = new Intl.DateTimeFormat(undefined, { timeStyle: "medium" });
+export const clock = (iso: string) => seconds.format(new Date(iso));
+export const percent = (score: number) => `${Math.round(score * 100)}%`;
+export function lasted(from: string, to: string): string {
+  const s = Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 1000));
+  return s < 120 ? count(s, "second") : count(Math.round(s / 60), "minute");
 }
 
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

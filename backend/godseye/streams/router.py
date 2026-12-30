@@ -114,6 +114,15 @@ def media_auth(body: MediaAuthIn, request: Request, db: Session = Depends(get_db
         ):
             return
         raise DENIED
+    if body.action == "read" and body.protocol == "rtsp":
+        if (
+            camera.enabled
+            and camera.detect_people
+            and body.user == "vision"
+            and _matches(body.password, tokens.analysis_password(body.path))
+        ):
+            return
+        raise DENIED
     if body.action != "read" or body.protocol not in ("webrtc", "hls") or body.id is None:
         raise DENIED
     session_id = tokens.verify_playback(body.token, body.path)

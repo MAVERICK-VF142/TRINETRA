@@ -25,6 +25,7 @@ export default function EditCamera() {
                 name: v.name,
                 location_id: v.location || null,
                 enabled: v.enabled === "on",
+                detect_people: v.detect === "on",
                 ...(replace && { source: sourceFrom(v) }),
               })}
             >
@@ -36,6 +37,7 @@ export default function EditCamera() {
                 </select>
               </Field>
               <label className="check"><input type="checkbox" name="enabled" defaultChecked={c.enabled} /> Camera is turned on</label>
+              <label className="check"><input type="checkbox" name="detect" defaultChecked={c.detect_people} /> Find people in this camera&apos;s video</label>
               <label className="check"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} /> Change its address or password</label>
               {replace && <SourceFields initial={{ host: c.source_host ?? undefined }} />}
             </Form>

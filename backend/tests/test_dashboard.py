@@ -167,7 +167,7 @@ def test_people_and_roles(ui):
     guard = ui.open()
     ui.sign_in(guard, "guard")
     menu = guard.get_by_role("navigation", name="Main").get_by_role("listitem")
-    expect(menu).to_have_text(["Overview", "Live", "Cameras", "Sites"])
+    expect(menu).to_have_text(["Overview", "Live", "God's Eye", "Cameras", "Sites"])
 
     page.get_by_role("link", name="Night guard").click()
     page.get_by_label("Can sign in").uncheck()
@@ -183,6 +183,111 @@ def test_people_and_roles(ui):
     auditor.get_by_role("link", name="Activity log").click()
     expect(auditor.get_by_role("cell", name="Changed a person")).to_be_visible()
     ui.shot(auditor, "activity")
+
+
+def test_following_a_person(ui):
+    cv2 = pytest.importorskip("cv2", reason="needs the 'vision' extra")
+    import numpy as np
+    from test_people import look, see
+
+    from godseye.cameras.models import Camera
+    from godseye.people.models import LiveBoxes, Sighting
+
+    world = ui.rig.world
+    admin = ui.open()
+    ui.sign_in(admin, "org_admin")
+    admin.get_by_role("link", name="God's Eye").click()
+    expect(admin.get_by_text("God's Eye is off at every site.")).to_be_visible()
+    admin.goto(f"{ui.base}/sites/view/?id={world.site.id}")
+    admin.get_by_role("link", name="Change God's Eye").click()
+    admin.get_by_label("Follow people between").check()
+    admin.get_by_label("Forget people after").select_option("72")
+    admin.get_by_label("Why").fill("Following intruders between the gates")
+    admin.get_by_role("button", name="Save").click()
+    expect(admin.get_by_text("forgotten 72 hours after")).to_be_visible()
+
+    camera_id = ui.rig.add({"type": "file", "filename": "sample.mp4"})
+    admin.goto(f"{ui.base}/cameras/edit/?id={camera_id}")
+    admin.get_by_label("Find people").check()
+    admin.get_by_role("button", name="Save changes").click()
+    expect(admin.get_by_text("Finds people")).to_be_visible()
+
+    world.db.expire_all()
+    gate = world.db.query(Camera).one()
+    yard = Camera(site=world.site, name="Back yard", source_type="file", source_ref="none.mp4")
+    world.db.add(yard)
+    world.db.flush()
+    first, _ = see(world, gate, look(1), 12)
+    see(world, yard, look(1, 0.3), 8, 1.5)
+    wrong, _ = see(world, gate, look(1, 0.35), 3)
+    see(world, yard, look(5), 1)
+    for i, sighting in enumerate(world.db.query(Sighting).order_by(Sighting.started_at)):
+        picture = np.full((256, 128, 3), (60 + 40 * i, 90, 160 - 30 * i), np.uint8)
+        sighting.picture = cv2.imencode(".jpg", picture)[1].tobytes()
+    world.db.commit()
+
+    page = ui.open()
+    ui.sign_in(page, "operator")
+    page.get_by_role("link", name="God's Eye").click()
+    expect(page.locator(".faces li")).to_have_count(2)
+    ui.shot(page, "gods-eye")
+    page.get_by_role("link", name="Person 1").click()
+    expect(page.get_by_role("heading", name="Person 1")).to_be_visible()
+    expect(page.locator(".lane a")).to_have_count(3)
+    until(lambda: page.evaluate("() => document.querySelector('.sightings img').naturalWidth"))
+    ui.shot(page, "person")
+    expect(page.get_by_role("link", name="Erase this person")).to_have_count(0)
+
+    page.locator(f"[id='{wrong.id}']").get_by_role("link", name="This is someone else").click()
+    page.get_by_role("button", name="Give them a new number").click()
+    expect(page.get_by_role("heading", name="Person 3")).to_be_visible()
+    page.get_by_role("link", name="Find similar people").click()
+    page.get_by_role("link", name="Person 1").click()
+    expect(page.get_by_text("All sightings will belong to Person 1")).to_be_visible()
+    ui.shot(page, "same")
+    page.get_by_role("button", name="Yes, join them").click()
+    expect(page.get_by_role("heading", name="Person 1")).to_be_visible()
+    expect(page.locator(".sightings li")).to_have_count(3)
+
+    # Outlines over live video lead to the person.
+    stop = threading.Event()
+
+    def keep_visible():
+        from godseye.core.db import new_session, utcnow
+
+        box = [{"box": [0.3, 0.2, 0.5, 0.9], "sighting_id": str(first.id)}]
+        while not stop.wait(0.3):
+            with new_session() as db:
+                db.merge(LiveBoxes(camera_id=gate.id, at=utcnow(), boxes=box))
+                db.commit()
+
+    thread = threading.Thread(target=keep_visible)
+    thread.start()
+    try:
+        page.goto(f"{ui.base}/live/camera/?id={camera_id}")
+        expect(page.locator(".boxes text")).to_have_text("Person 1", timeout=30000)
+        ui.shot(page, "outlines")
+        page.locator(".boxes a").click()
+        expect(page.get_by_role("heading", name="Person 1")).to_be_visible()
+    finally:
+        stop.set()
+        thread.join()
+
+    phone = ui.open(420, 850)
+    ui.sign_in(phone, "org_admin")
+    phone.goto(f"{ui.base}/gods-eye/person/?id={_person_id(world)}")
+    expect(phone.locator(".sightings li")).to_have_count(3)
+    ui.shot(phone, "person-phone")
+    phone.get_by_role("link", name="Erase this person").click()
+    phone.get_by_role("button", name="Erase for good").click()
+    expect(phone.locator(".faces li")).to_have_count(1)
+
+
+def _person_id(world):
+    from godseye.people.models import Person
+
+    world.db.expire_all()
+    return world.db.query(Person).filter_by(number=1).one().id
 
 
 def test_sign_in_cannot_redirect_elsewhere(ui):

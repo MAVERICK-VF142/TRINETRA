@@ -1,6 +1,6 @@
 # TRINETRA backend
 
-Sign-in with MFA, roles, users, organisations, sites, approved camera networks, an audit log, cameras and live streams.
+Sign-in with MFA, roles, users, organisations, sites, approved camera networks, an audit log, cameras, live streams, and following people between cameras.
 See the [roadmap](../docs/IMPLEMENTATION_ROADMAP.md) for what is still missing.
 
 ## Quick start on Linux
@@ -43,11 +43,20 @@ python3 scripts/fetch_mediamtx.py && .tools/mediamtx deploy/mediamtx.yml
 uv run godseye supervisor
 ```
 
+Following people needs the models and one more process. Use the `vision-gpu` extra on a machine with an NVIDIA graphics card:
+
+```bash
+python3 ../scripts/fetch_models.py models
+uv sync --extra vision
+uv run godseye vision
+```
+
 Interactive API documentation is then at <http://127.0.0.1:8000/docs>. Production deployment is not covered yet.
 
 ## Test it
 
 ```bash
+uv sync --extra vision
 uv run pytest -n 2
 uv run ruff check .
 ```
@@ -64,6 +73,15 @@ ones need MediaMTX from `scripts/fetch_mediamtx.py`, a built dashboard and Chrom
 5. `POST /api/v1/cameras/{id}/playback` returns WebRTC and HLS addresses and a token, which the player sends as `Authorization: Bearer`.
 
 Cameras must be given by IP address. A `file` source plays a video from the media files folder on repeat, for testing.
+
+## God's Eye
+
+1. An organisation administrator turns it on for a site: `PUT /api/v1/sites/{id}/reidentification`.
+2. A site administrator turns on `detect_people` for each camera that should look for people.
+3. `GET /api/v1/persons` lists who was seen, and `GET /api/v1/persons/{id}` gives their path across cameras.
+4. Operators correct mistakes with `POST /api/v1/persons/{id}/merge` and `POST /api/v1/sightings/{id}/split`.
+
+How it works, how accurate it is and which licences apply: [AI engine](../docs/AI_ENGINE.md).
 
 ## Good to know
 

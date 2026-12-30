@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { api, ApiError, type Camera, type Playback } from "@/lib/api";
 import { STATE_LABEL } from "@/lib/format";
 
@@ -67,7 +67,7 @@ function firstFrame(video: HTMLVideoElement, ended: Promise<void>) {
   });
 }
 
-export function Player({ camera }: { camera: Camera }) {
+export function Player({ camera, children }: { camera: Camera; children?: ReactNode }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [status, setStatus] = useState<{ live: boolean; text: string }>({ live: false, text: "Connecting" });
   const watchable = camera.state === "online";
@@ -120,6 +120,7 @@ export function Player({ camera }: { camera: Camera }) {
     <div className="player">
       <video ref={ref} muted autoPlay playsInline aria-label={`Live video from ${camera.name}`} hidden={!watchable} />
       {!live && <p className="player-note">{text}</p>}
+      {live && children}
       {live && <span className="live">{text}</span>}
     </div>
   );

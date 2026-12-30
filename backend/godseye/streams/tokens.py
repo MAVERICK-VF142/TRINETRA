@@ -19,6 +19,11 @@ def publish_password(path: str) -> str:
     return _sign("publish", path)
 
 
+def analysis_password(path: str) -> str:
+    """Password with which the vision worker may read one path."""
+    return _sign("analyse", path)
+
+
 def issue_playback(path: str, session_id: uuid.UUID) -> tuple[str, datetime]:
     expires = int(time.time()) + get_settings().playback_token_seconds
     payload = json.dumps({"p": path, "s": str(session_id), "e": expires}).encode()

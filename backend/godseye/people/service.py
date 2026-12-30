@@ -1,0 +1,143 @@
+"""Decides whether someone on camera has been seen at the site before."""
+
+import uuid
+from collections import defaultdict
+from datetime import datetime, timedelta
+
+import numpy as np
+from sqlalchemy import delete, select, update
+from sqlalchemy.orm import Session
+
+from godseye.cameras.models import Camera
+from godseye.core.db import utcnow
+from godseye.people.models import Person, Sighting
+from godseye.sites.models import Site
+
+# Measured with scripts/evaluate_reid.py; see docs/AI_ENGINE.md.
+MATCH = 0.55
+SUGGEST = 0.45
+
+ANONYMOUS_KEPT = timedelta(days=90)
+
+
+def pack(vector: np.ndarray) -> bytes:
+    return vector.astype("<f2").tobytes()
+
+
+def unpack(data: bytes) -> np.ndarray:
+    return np.frombuffer(data, "<f2").astype(np.float32)
+
+
+def agreement(scores: list[float]) -> float:
+    """How well a new sighting fits a person, from its likeness to each earlier sighting.
+    Uses the best three, so that one bad picture cannot decide alone."""
+    return float(np.mean(sorted(scores)[-3:]))
+
+
+def lock_site(db: Session, site_id: uuid.UUID) -> Site:
+    """Matching and corrections at one site happen one at a time."""
+    query = select(Site).where(Site.id == site_id).with_for_update()
+    return db.scalars(query, execution_options={"populate_existing": True}).one()
+
+
+def new_person(db: Session, site: Site) -> Person:
+    site.last_person_number += 1
+    person = Person(id=uuid.uuid4(), site_id=site.id, number=site.last_person_number)
+    db.add(person)
+    db.flush()
+    return person
+
+
+def rank(
+    db: Session, site_id: uuid.UUID, vector: np.ndarray, leave_out: uuid.UUID | None = None
+) -> list[tuple[uuid.UUID, float]]:
+    """People at the site, most similar first, with their scores."""
+    # Reads every vector still kept at the site. With 16-bit vectors that is 1.5 MB per 1,000
+    # sightings; move to pgvector when a site keeps many tens of thousands.
+    rows = db.execute(
+        select(Sighting.person_id, Sighting.vector)
+        .join(Person, Person.id == Sighting.person_id)
+        .where(Person.site_id == site_id, Sighting.vector.is_not(None))
+    ).all()
+    rows = [r for r in rows if r.person_id != leave_out]
+    if not rows:
+        return []
+    alike = np.stack([unpack(r.vector) for r in rows]) @ vector
+    by_person: dict[uuid.UUID, list[float]] = defaultdict(list)
+    for row, score in zip(rows, alike, strict=True):
+        by_person[row.person_id].append(float(score))
+    scores = {p: agreement(s) for p, s in by_person.items()}
+    return sorted(scores.items(), key=lambda item: -item[1])
+
+
+def _elsewhere_in_view(db: Session, sighting: Sighting) -> set[uuid.UUID]:
+    """People this cannot be, because the same camera showed them at the same time."""
+    return set(
+        db.scalars(
+            select(Sighting.person_id).where(
+                Sighting.camera_id == sighting.camera_id,
+                Sighting.id != sighting.id,
+                Sighting.person_id.is_not(None),
+                Sighting.started_at < sighting.ended_at,
+                Sighting.ended_at > sighting.started_at,
+            )
+        )
+    )
+
+
+def identify(db: Session, sighting: Sighting, vector: np.ndarray) -> Person:
+    """Match a sighting with someone seen before, or give it a new person."""
+    site_id = db.scalar(select(Camera.site_id).where(Camera.id == sighting.camera_id))
+    site = lock_site(db, site_id)
+    ruled_out = _elsewhere_in_view(db, sighting)
+    best = next(((p, s) for p, s in rank(db, site_id, vector) if p not in ruled_out), None)
+    sighting.vector = pack(vector)
+    if best and best[1] >= MATCH:
+        person = db.get(Person, best[0])
+        sighting.match_score = best[1]
+    else:
+        person = new_person(db, site)
+        if best and best[1] >= SUGGEST:
+            sighting.suggested_person_id, sighting.suggested_score = best
+    sighting.person_id = person.id
+    db.flush()
+    return person
+
+
+def forget_empty(db: Session) -> None:
+    has_sightings = select(Sighting.id).where(Sighting.person_id == Person.id).exists()
+    db.execute(delete(Person).where(~has_sightings))
+
+
+def forget_site(db: Session, site_id: uuid.UUID) -> None:
+    """Remove every person at a site, keeping only that someone was seen."""
+    at_site = select(Camera.id).where(Camera.site_id == site_id)
+    db.execute(
+        update(Sighting)
+        .where(Sighting.camera_id.in_(at_site))
+        .values(
+            person_id=None,
+            suggested_person_id=None,
+            suggested_score=None,
+            match_score=None,
+            corrected=False,
+            vector=None,
+            picture=None,
+        )
+    )
+    db.execute(delete(Person).where(Person.site_id == site_id))
+
+
+def forget_expired(db: Session, now: datetime | None = None) -> None:
+    now = now or utcnow()
+    for site_id, hours in db.execute(select(Site.id, Site.reid_keep_hours)).all():
+        at_site = select(Camera.id).where(Camera.site_id == site_id)
+        db.execute(
+            delete(Sighting).where(
+                Sighting.camera_id.in_(at_site),
+                Sighting.person_id.is_not(None) | Sighting.vector.is_not(None),
+                Sighting.ended_at < now - timedelta(hours=hours),
+            )
+        )
+    db.execute(delete(Sighting).where(Sighting.ended_at < now - ANONYMOUS_KEPT))
+    forget_empty(db)

@@ -19,14 +19,16 @@ encrypted camera credentials and access checks on live video exist. Recording, e
 
 ## Roles
 
-| Role | Scope | Live video | Manage cameras | Approve networks | Manage users | Audit log |
-|---|---|---|---|---|---|---|
-| Super administrator | Everything | Yes | Yes | Yes | Yes | Yes |
-| Organisation administrator | Own organisation | Yes | Yes | Yes | Yes | Yes |
-| Site administrator | Assigned sites | Yes | Yes | No | No | No |
-| Security operator | Assigned sites | Yes | No | No | No | No |
-| Auditor | Own organisation | No | No | No | No | Yes |
-| Viewer | Assigned sites | Yes | No | No | No | No |
+| Role | Scope | Live video | Follow people | Manage cameras | Approve networks, switch God's Eye, erase people | Manage users | Audit log |
+|---|---|---|---|---|---|---|---|
+| Super administrator | Everything | Yes | Yes | Yes | Yes | Yes | Yes |
+| Organisation administrator | Own organisation | Yes | Yes | Yes | Yes | Yes | Yes |
+| Site administrator | Assigned sites | Yes | Yes | Yes | No | No | No |
+| Security operator | Assigned sites | Yes | Yes | No | No | No | No |
+| Auditor | Own organisation | No | No | No | No | No | Yes |
+| Viewer | Assigned sites | Yes | No | No | No | No | No |
+
+Viewers see outlines of people over live video, without their numbers.
 
 Operators will also handle events and incidents from Phase 6. Site administrators cannot approve networks,
 so adding a camera to a new network always involves a second level of authority.

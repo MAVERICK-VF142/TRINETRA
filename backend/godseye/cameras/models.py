@@ -61,6 +61,7 @@ class Camera(IdMixin, CreatedMixin, Base):
     transport: Mapped[str] = mapped_column(String(10), default="tcp")
     credentials_encrypted: Mapped[str | None]
     enabled: Mapped[bool] = mapped_column(default=True)
+    detect_people: Mapped[bool] = mapped_column(default=False)
     retired_at: Mapped[datetime | None]
     site: Mapped[Site] = relationship()
     status: Mapped["CameraStatus | None"] = relationship(uselist=False)

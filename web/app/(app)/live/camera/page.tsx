@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useRef } from "react";
+import { Boxes } from "@/components/people";
 import { Player } from "@/components/player";
 import { useMe } from "@/components/shell";
 import { Strip, StripScale } from "@/components/strip";
@@ -32,11 +33,12 @@ export default function CameraPage() {
       <Loaded from={camera}>
         {(cam) => (
           <>
-            {can("camera:view_live") && <div className="single" ref={frame}><Player camera={cam} /></div>}
+            {can("camera:view_live") && <div className="single" ref={frame}><Player camera={cam}><Boxes camera={cam} /></Player></div>}
             <p className="facts">
               <State state={cam.state} />
               {cam.state_detail && <span>{cam.state_detail}</span>}
               {cam.tracks[0] && <span>{cam.tracks[0].codec}{cam.tracks[0].width && `, ${cam.tracks[0].width} by ${cam.tracks[0].height}`}</span>}
+              {cam.detect_people && <span>Finds people</span>}
               {cam.vendor && <span>{cam.vendor}</span>}
               {cam.source_host && <span>{cam.source_host}</span>}
             </p>
