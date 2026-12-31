@@ -36,6 +36,8 @@ export interface Site {
   authorized_networks: string[];
   reid_enabled: boolean;
   reid_keep_hours: number;
+  plates_enabled: boolean;
+  plates_keep_hours: number;
   alert_keep_days: number;
   footage_keep_days: number;
 }
@@ -105,10 +107,10 @@ export interface Sighting {
 export interface PersonDetail extends PersonSummary { path: Sighting[] }
 export interface Detections {
   at: string | null;
-  boxes: { box: [number, number, number, number]; sighting_id: string; kind: "person" | "vehicle"; person: PersonRef | null }[];
+  boxes: { box: [number, number, number, number]; sighting_id: string; kind: "person" | "vehicle"; vehicle: VehicleType | null; person: PersonRef | null }[];
 }
 export type Severity = "low" | "medium" | "high";
-export type RuleKind = "enter" | "line" | "loiter" | "crowd" | "camera_down" | "tamper";
+export type RuleKind = "enter" | "line" | "loiter" | "crowd" | "camera_down" | "tamper" | "plate";
 export type Point = [number, number];
 export interface Rule {
   id: string;
@@ -125,6 +127,8 @@ export interface Rule {
   seconds: number | null;
   count: number | null;
   direction: "any" | "left" | "right";
+  plates: string[];
+  plate_mode: "listed" | "others";
   days: number[];
   starts: string | null;
   ends: string | null;
@@ -265,3 +269,19 @@ export function useApi<T>(path: string | null, poll?: number) {
   const current = state.path === path ? state : undefined;
   return { data: current?.data, error: current?.error, reload: load };
 }
+
+export type VehicleType = "car" | "motorcycle" | "bus" | "truck" | "bicycle";
+/** One appearance on one camera. Only a number plate connects several. */
+export interface Vehicle {
+  id: string;
+  site_id: string;
+  camera_id: string;
+  camera_name: string;
+  type: VehicleType | null;
+  started_at: string;
+  ended_at: string;
+  plate: string | null;
+  plate_score: number | null;
+  has_picture: boolean;
+}
+export interface VehicleDetail extends Vehicle { path: Vehicle[] }

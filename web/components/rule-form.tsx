@@ -96,7 +96,7 @@ export function RuleForm({ camera, rule }: { camera: Camera; rule?: Rule }) {
   const [points, setPoints] = useState<Point[]>(rule?.points ?? []);
   const [direction, setDirection] = useState(rule?.direction ?? "any");
   const [always, setAlways] = useState(!rule?.starts);
-  const watching = kind !== "camera_down" && kind !== "tamper";
+  const watching = !["camera_down", "tamper", "plate"].includes(kind);
   const line = kind === "line";
   return (
     <Form
@@ -114,6 +114,8 @@ export function RuleForm({ camera, rule }: { camera: Camera; rule?: Rule }) {
         seconds: v.seconds ? Number(v.seconds) : null,
         count: v.count ? Number(v.count) : null,
         direction,
+        plates: String(v.plates ?? "").split(/[\n,;]+/).map((p) => p.trim()).filter(Boolean),
+        plate_mode: v.plate_mode ?? "listed",
         days: form.getAll("day").map(Number),
         starts: always ? null : v.starts,
         ends: always ? null : v.ends,
@@ -144,6 +146,17 @@ export function RuleForm({ camera, rule }: { camera: Camera; rule?: Rule }) {
         <Field key={kind} label={SECONDS[kind].label} hint={kind === "tamper" ? SECONDS.tamper.hint : undefined}>
           <select name="seconds" defaultValue={rule?.kind === kind && rule.seconds ? rule.seconds : SECONDS[kind].usual}>{options(TIMES[kind], rule?.kind === kind ? rule.seconds : null)}</select>
         </Field>
+      )}
+      {kind === "plate" && (
+        <>
+          <Field label="Number plates" hint="One on each line. Spaces and dashes do not matter."><textarea name="plates" rows={5} required defaultValue={rule?.plates.join("\n")} /></Field>
+          <Field label="Raise the alert for">
+            <select name="plate_mode" defaultValue={rule?.plate_mode ?? "listed"}>
+              <option value="listed">These plates</option>
+              <option value="others">Every other plate that can be read</option>
+            </select>
+          </Field>
+        </>
       )}
       {kind === "crowd" && <Field label="How many are too many"><input name="count" type="number" min={2} max={100} required defaultValue={rule?.count ?? 5} /></Field>}
       {line && (

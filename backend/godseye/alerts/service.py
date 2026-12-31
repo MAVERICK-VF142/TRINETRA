@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
-from godseye.alerts.models import Alert, AlertEvent, AlertState, Email, Rule, Severity
+from godseye.alerts.models import Alert, AlertEvent, AlertState, Email, Rule, RuleKind, Severity
 from godseye.auth.models import User, user_sites
 from godseye.auth.permissions import ORG_WIDE_ROLES, ROLE_PERMISSIONS, Permission, Role
 from godseye.cameras.models import Camera
@@ -21,10 +21,13 @@ EMAIL_WORTHY = timedelta(days=1)
 LEVEL = {Severity.LOW: 0, Severity.MEDIUM: 1, Severity.HIGH: 2}
 
 
-def _open_alert(db: Session, rule: Rule, at: datetime) -> Alert | None:
+def _open_alert(db: Session, rule: Rule, at: datetime, detail: str | None = None) -> Alert | None:
+    # Another number plate is another matter, and must not hide in the alert of the first.
+    same = [Alert.detail == detail] if rule.kind == RuleKind.PLATE else []
     query = (
         select(Alert)
         .where(
+            *same,
             Alert.rule_id == rule.id,
             Alert.state != AlertState.CLOSED,
             Alert.last_at >= at - timedelta(minutes=rule.quiet_minutes),
@@ -54,7 +57,7 @@ def raise_alert(
     rule = _lock_rule(db, rule_id)
     if rule is None:  # deleted or switched off a moment ago
         return None
-    alert = _open_alert(db, rule, at)
+    alert = _open_alert(db, rule, at, detail)
     if alert:
         alert.last_at, alert.times = max(alert.last_at, at), alert.times + 1
     else:

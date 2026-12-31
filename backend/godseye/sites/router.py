@@ -91,6 +91,8 @@ class SiteOut(_Out):
     authorized_networks: list[str]
     reid_enabled: bool
     reid_keep_hours: int
+    plates_enabled: bool
+    plates_keep_hours: int
     alert_keep_days: int
     footage_keep_days: int
 

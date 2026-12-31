@@ -32,6 +32,7 @@ We are not splitting the backend into microservices. Only video processing needs
 | YOLOX as the first model | Permissive license and small variants suited to CPUs | Apache-2.0 |
 | ByteTrack | Follows people within one camera using movement alone | MIT |
 | Youtu ReID through ONNX | Turns a picture of a person into numbers that can be compared between cameras | Apache-2.0; its training data must be checked before commercial use, see [AI engine](AI_ENGINE.md#models-and-licences) |
+| YOLOv9-t and CCT-XS through ONNX | Find and read number plates | MIT; see [AI engine](AI_ENGINE.md#models-and-licences) |
 | Next.js and TypeScript | Command centre | MIT, Apache-2.0 |
 
 **go2rtc** (MIT) is a good alternative, strong on unusual camera protocols. We start with MediaMTX alone

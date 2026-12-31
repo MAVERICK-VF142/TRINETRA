@@ -9,7 +9,8 @@ import onnxruntime as ort
 
 # Class indexes in COCO, the dataset the detector was trained on. Vehicles are cars, motorcycles,
 # buses and trucks, taken together because it often confuses them.
-CLASSES = {"person": [0], "vehicle": [2, 3, 5, 7]}
+CLASSES = {"person": [0], "vehicle": [1, 2, 3, 5, 7]}
+VEHICLES = {1: "bicycle", 2: "car", 3: "motorcycle", 5: "bus", 7: "truck"}
 
 
 def open_model(path: Path, device: str) -> ort.InferenceSession:
@@ -44,7 +45,7 @@ class Detector:
     def __call__(
         self, frame: np.ndarray, kinds: Iterable[str] = ("person",), floor: float = 0.1
     ) -> dict[str, np.ndarray]:
-        """For each kind, rows of x1, y1, x2, y2, score in frame pixels. ``frame`` is BGR."""
+        """For each kind, rows of x1, y1, x2, y2, score, class. ``frame`` is BGR."""
         height, width = frame.shape[:2]
         scale = min(self.size / height, self.size / width)
         resized = cv2.resize(frame, (round(width * scale), round(height * scale)))
@@ -54,18 +55,17 @@ class Detector:
         out = self.session.run(None, {self.input_name: tensor})[0][0]
 
         return {
-            kind: self._boxes(
-                out, out[:, 4] * out[:, [5 + c for c in CLASSES[kind]]].max(1), scale, frame, floor
-            )
-            for kind in kinds
+            kind: self._boxes(out, np.array(CLASSES[kind]), scale, frame, floor) for kind in kinds
         }
 
     def _boxes(
-        self, out: np.ndarray, scores: np.ndarray, scale: float, frame: np.ndarray, floor: float
+        self, out: np.ndarray, wanted: np.ndarray, scale: float, frame: np.ndarray, floor: float
     ) -> np.ndarray:
         height, width = frame.shape[:2]
+        chances = out[:, 5 + wanted]
+        scores, classes = out[:, 4] * chances.max(1), wanted[chances.argmax(1)]
         keep = scores >= floor
-        out, scores = out[keep], scores[keep]
+        out, scores, classes = out[keep], scores[keep], classes[keep]
         centre = (out[:, :2] + self.cells[keep]) * self.strides[keep] / scale
         size = np.exp(out[:, 2:4]) * self.strides[keep] / scale
         corner = centre - size / 2
@@ -74,7 +74,8 @@ class Detector:
         boxes = np.hstack((corner, corner + size))[chosen]
         boxes[:, 0::2] = boxes[:, 0::2].clip(0, width)
         boxes[:, 1::2] = boxes[:, 1::2].clip(0, height)
-        return np.hstack((boxes, scores[chosen, None])).astype(np.float32)
+        rows = np.hstack((boxes, scores[chosen, None], classes[chosen, None]))
+        return rows.astype(np.float32)
 
 
 class AppearanceModel:

@@ -34,7 +34,9 @@ from godseye.people.models import LiveBoxes, Sighting
 from godseye.sites.models import Site
 from godseye.streams import tokens
 from godseye.streams.models import ServiceHeartbeat
-from godseye.vision.models import AppearanceModel, Detector
+from godseye.vehicles import service as vehicles
+from godseye.vision.models import VEHICLES, AppearanceModel, Detector
+from godseye.vision.plates import PlateReader, Readings
 from godseye.vision.scene import Scene
 from godseye.vision.tracker import Track, Tracker, overlap
 
@@ -49,6 +51,7 @@ TAMPERED = {
     "covered": "The picture lost its detail. The camera may be covered or out of focus.",
     "moved": "The picture shows another view than usual. The camera may have been moved.",
 }
+PLATE_TRIES = 30  # looks for the plate of one vehicle, before it is given up
 VIEW_GAP = 0.4  # seconds between looks at the same person, so that the looks differ
 
 
@@ -110,6 +113,15 @@ class Following:
     best_view: float = 0.0
     picture: bytes | None = None
     known: bool = False
+    # Only for vehicles.
+    readings: Readings = field(default_factory=Readings)
+    tries: int = 0
+    plate: tuple[str, float] | None = None
+
+
+def sort_of(track: Track) -> str | None:
+    """Car, motorcycle and so on: what most looks said."""
+    return VEHICLES.get(max(track.votes, key=track.votes.get)) if track.votes else None
 
 
 def usable_view(track: Track, boxes: np.ndarray, width: int, height: int) -> bool:
@@ -147,9 +159,11 @@ class CameraAnalyser:
         detect,
         describe,
         kinds: Iterable[str] = ("person",),
+        read=None,
     ) -> None:
         self.camera_id, self.reid = camera_id, reid
         self.detect, self.describe, self.kinds = detect, describe, tuple(kinds)
+        self.read = read  # reads number plates, if that is allowed here
         self.rules: list[RuleSpec] = []
         self.scene = Scene()
         self._start_over()
@@ -178,7 +192,7 @@ class CameraAnalyser:
     def _process(self, db: Session, frame: Frame) -> None:
         height, width = frame.image.shape[:2]
         found = self.detect(frame.image, self.kinds) if self.kinds else {}
-        live, subjects, boxes_of = [], [], {}
+        live, subjects, boxes_of, plates = [], [], {}, {}
         for kind, tracker in self.trackers.items():
             seen, ended = tracker.update(found[kind], frame.at)
             boxes = [t.box for t in seen]
@@ -188,16 +202,20 @@ class CameraAnalyser:
                     state = self._begin(db, kind, track, frame.at)
                 if self.reid and kind == "person":
                     self._look(db, track, state, frame, boxes)
+                if self.read and kind == "vehicle" and self._read(track, state, frame):
+                    self._save(db, state, track, track.seen)
+                    plates[state.sighting_id] = state.plate[0]
                 if frame.at - state.saved_at >= 2:
-                    self._save(db, state, track.seen)
+                    self._save(db, state, track, track.seen)
                 x1, y1, x2, y2 = (track.box / (width, height, width, height)).round(4).tolist()
                 sighting = str(state.sighting_id)
-                live.append({"box": [x1, y1, x2, y2], "sighting_id": sighting, "kind": kind})
+                shown = {"box": [x1, y1, x2, y2], "sighting_id": sighting, "kind": kind}
+                live.append(shown | ({"vehicle": sort_of(track)} if kind == "vehicle" else {}))
                 subjects.append(Subject(state.sighting_id, kind, ((x1 + x2) / 2, y2)))
                 boxes_of[state.sighting_id] = track.box
             for track in ended:
                 self._finish(db, kind, track)
-        raised = self._check_rules(db, frame, subjects, boxes_of)
+        raised = self._check_rules(db, frame, subjects, boxes_of, plates)
         row = {"at": _when(frame.at), "boxes": live}
         statement = insert(LiveBoxes).values(camera_id=self.camera_id, **row)
         db.execute(statement.on_conflict_do_update(index_elements=["camera_id"], set_=row))
@@ -213,21 +231,33 @@ class CameraAnalyser:
         frame: Frame,
         subjects: list[Subject],
         boxes: dict[uuid.UUID, np.ndarray],
+        plates: dict[uuid.UUID, str],
     ) -> bool:
         """Whether any rule applied just now."""
         spoiled = None
         if any(r.kind == RuleKind.TAMPER for r in self.rules):
             spoiled = self.scene.update(frame.image, frame.at)
-        fired, ongoing = self.engine.update(subjects, frame.at, bool(spoiled))
-        for hit in fired:
-            ids = [s.sighting_id for s in hit.subjects]
+        fired, ongoing = self.engine.update(subjects, frame.at, bool(spoiled), plates)
+        # Each number plate gets an alert of its own.
+        hits = [
+            (hit, group)
+            for hit in fired
+            for group in (
+                [(s,) for s in hit.subjects] if hit.kind == RuleKind.PLATE else [hit.subjects]
+            )
+        ]
+        for hit, group in hits:
+            ids = [s.sighting_id for s in group]
+            detail = None if ids else TAMPERED.get(spoiled)
+            if hit.kind == RuleKind.PLATE:
+                detail = f"Number plate {plates[ids[0]]}"
             alert = alerts.raise_alert(
                 db,
                 hit.rule_id,
                 _when(frame.at),
                 ids,
                 lambda ids=ids: alert_picture(frame.image, [boxes[i] for i in ids]),
-                None if ids else TAMPERED.get(spoiled),
+                detail,
             )
             if alert:
                 log.info("rule applied", extra={"alert_id": str(alert.id), "times": alert.times})
@@ -250,6 +280,7 @@ class CameraAnalyser:
             id=uuid.uuid4(),
             camera_id=self.camera_id,
             kind=kind,
+            vehicle=sort_of(track) if kind == "vehicle" else None,
             started_at=_when(track.started),
             ended_at=_when(track.seen),
         )
@@ -299,9 +330,41 @@ class CameraAnalyser:
         mean = np.mean(state.vectors, axis=0)
         return mean / np.linalg.norm(mean)
 
-    def _save(self, db: Session, state: Following, seen: float) -> None:
+    def _read(self, track: Track, state: Following, frame: Frame) -> bool:
+        """Try to read the number plate. True once, when it has become clear."""
+        if state.plate or state.tries >= PLATE_TRIES or frame.at - state.looked_at < VIEW_GAP:
+            return False
+        height, width = frame.image.shape[:2]
+        x1, y1, x2, y2 = track.box
+        # A little more than the outline: plates sit at its edge.
+        dx, dy = (x2 - x1) * 0.05, (y2 - y1) * 0.05
+        x1, y1 = max(int(x1 - dx), 0), max(int(y1 - dy), 0)
+        crop = frame.image[y1 : min(int(y2 + dy), height), x1 : min(int(x2 + dx), width)]
+        if min(crop.shape[:2]) < 60:
+            return False
+        state.looked_at = frame.at
+        state.tries += 1
+        found = self.read(crop)
+        if found is None:
+            return False
+        state.readings.add(*found)
+        state.plate = state.readings.best
+        if state.plate:
+            scale = min(1.0, 480 / max(crop.shape[:2]))
+            small = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+            ok, jpeg = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 85])
+            state.picture = jpeg.tobytes() if ok else None
+        return state.plate is not None
+
+    def _save(self, db: Session, state: Following, track: Track, seen: float) -> None:
         values = {"ended_at": _when(seen)}
-        if state.known:
+        if track.votes:
+            values["vehicle"] = sort_of(track)
+        if state.plate and not state.known:
+            state.known = True  # once is enough, and must not undo a later erasure
+            plate, score = state.plate
+            values |= {"plate": plate, "plate_score": score, "picture": state.picture}
+        if state.known and state.vectors:
             values |= {
                 "vector": people.pack(self._appearance(state)),
                 "picture": state.picture,
@@ -314,11 +377,12 @@ class CameraAnalyser:
         state = self.following.pop((kind, track.id))
         if self.reid and not state.known and len(state.vectors) >= 2:
             self._identify(db, state, track.seen)
-        self._save(db, state, track.seen)
+        self._save(db, state, track, track.seen)
 
 
 class Worker:
-    def __init__(self, detect, describe) -> None:
+    def __init__(self, detect, describe, read=None) -> None:
+        self.read = read
         self.detect, self.describe = detect, describe
         self.cameras: dict[uuid.UUID, tuple[Reader, CameraAnalyser]] = {}
         self.times: deque[float] = deque(maxlen=200)
@@ -334,6 +398,7 @@ class Worker:
                 self._refresh(db)
                 if now - self._pruned >= 600:
                     people.forget_expired(db)
+                    vehicles.forget_expired(db)
                     self._pruned = now
                 self._report(db, now)
                 db.commit()
@@ -358,6 +423,7 @@ class Worker:
             camera.id: (
                 camera.media_path,
                 camera.site.reid_enabled,
+                camera.site.plates_enabled and self.read is not None,
                 (("person",) if camera.detect_people else ())
                 + (("vehicle",) if camera.detect_vehicles else ()),
             )
@@ -375,12 +441,13 @@ class Worker:
         for camera_id, (reader, analyser) in list(self.cameras.items()):
             if camera_id not in wanted or wanted[camera_id][1:] != (
                 analyser.reid,
+                analyser.read is not None,
                 analyser.kinds,
             ):
                 reader.stop()
                 analyser.close(db)
                 del self.cameras[camera_id]
-        for camera_id, (path, reid, kinds) in wanted.items():
+        for camera_id, (path, reid, plates, kinds) in wanted.items():
             if camera_id in self.cameras:
                 continue
             address = s.media_rtsp_url.removeprefix("rtsp://")
@@ -389,7 +456,14 @@ class Worker:
             reader.start()
             self.cameras[camera_id] = (
                 reader,
-                CameraAnalyser(camera_id, reid, self.detect, self.describe, kinds),
+                CameraAnalyser(
+                    camera_id,
+                    reid,
+                    self.detect,
+                    self.describe,
+                    kinds,
+                    self.read if plates else None,
+                ),
             )
         self._refresh_rules(db)
 
@@ -435,12 +509,17 @@ class Worker:
         self.cameras.clear()
 
 
-def load_models() -> tuple[Detector, AppearanceModel]:
+def load_models() -> tuple[Detector, AppearanceModel, PlateReader | None]:
     s = get_settings()
     folder = Path(s.models_dir)
+    plates = folder / "plate_finder.onnx", folder / "plate_reader.onnx"
+    if not all(p.exists() for p in plates):
+        log.warning("number plates cannot be read: get the models with scripts/fetch_models.py")
+        plates = None
     return (
         Detector(folder / f"{s.detector_model}.onnx", s.vision_device),
         AppearanceModel(folder / "youtureid.onnx", s.vision_device),
+        PlateReader(*plates, s.vision_device) if plates else None,
     )
 
 
@@ -449,10 +528,10 @@ def run() -> None:
 
     app_logging.configure(get_settings().log_level)
     os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
-    detect, describe = load_models()
+    detect, describe, read = load_models()
 
     def begin():
-        worker = Worker(detect, describe)
+        worker = Worker(detect, describe, read)
 
         def work() -> None:
             try:

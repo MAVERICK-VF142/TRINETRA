@@ -12,6 +12,8 @@ from conftest import PASSWORD
 from playwright.sync_api import expect, sync_playwright
 from test_media import FFMPEG, ROOT, make_sample, rig, until  # noqa: F401
 
+from godseye.cameras.models import Camera
+
 CHROME = shutil.which("google-chrome") or shutil.which("chromium")
 
 pytestmark = [
@@ -691,3 +693,60 @@ def test_hls_takes_over_and_outlives_its_token(ui):
     ui.shot(page, "phone-live")
     ui.rig.world.db.expire_all()
     assert ui.rig.world.db.scalar(select(func.count()).select_from(PlaybackSession)) <= 3
+
+
+def test_find_a_vehicle_by_its_plate(ui):
+    cv2 = pytest.importorskip("cv2", reason="needs the 'vision' extra")
+    import numpy as np
+    from test_vehicles import seen
+
+    world = ui.rig.world
+    gate, yard = (
+        Camera(site=world.site, name=n, source_type="file", source_ref="a.mp4", enabled=False)
+        for n in ("Gate", "Yard")
+    )
+    world.db.add_all([gate, yard])
+    world.db.commit()
+    for camera, plate, ago in ((gate, "DL1CAB1234", 9), (yard, "DL1CAB1234", 4), (yard, None, 2)):
+        sighting = seen(world, camera, plate, ago, "car" if plate else "motorcycle")
+        picture = cv2.imencode(".jpg", np.full((240, 320, 3), (90, 120, 60), np.uint8))[1]
+        sighting.picture = picture.tobytes() if plate else None
+    world.db.commit()
+
+    page = ui.open()
+    ui.sign_in(page, "org_admin")
+    page.get_by_role("link", name="Vehicles", exact=True).click()
+    expect(page.locator("tbody tr")).to_have_count(3)
+    page.get_by_role("link", name="Turn it on").click()
+    page.get_by_role("link", name="Main", exact=True).click()
+    page.get_by_role("link", name="Change number plates").click()
+    page.get_by_role("checkbox", name="Read the number plates").check()
+    page.get_by_label("Why").fill("Knowing which vehicles enter the yard")
+    page.get_by_role("button", name="Save").click()
+    expect(page.get_by_text("Read, and forgotten 24 hours")).to_be_visible()
+
+    page.get_by_role("link", name="Vehicles", exact=True).click()
+    expect(page.locator("tbody tr")).to_have_count(3)
+    ui.shot(page, "vehicles")
+    page.get_by_label("Number plate").fill("cab 12")
+    page.get_by_role("button", name="Search").click()
+    expect(page.locator("tbody tr")).to_have_count(2)
+    page.locator("tbody").get_by_role("link", name="Car", exact=True).first.click()
+    expect(page.get_by_role("heading", name="DL1CAB1234")).to_be_visible()
+    expect(page.locator("ol.plain li")).to_have_count(2)
+    ui.shot(page, "vehicle")
+
+    page.goto(f"{ui.base}/alerts/rules/new/?camera={gate.id}")
+    page.get_by_label("Name").fill("Stolen vehicles")
+    page.get_by_label("Raise an alert when").select_option("plate")
+    page.get_by_label("Number plates").fill("mh 12 de 0001\nDL-1C-AB-1234")
+    ui.shot(page, "plate-rule")
+    page.get_by_role("button", name="Add rule").click()
+    expect(page.get_by_text("DL1CAB1234, MH12DE0001")).to_be_visible()
+
+    page.get_by_role("link", name="Vehicles", exact=True).click()
+    page.locator("tbody").get_by_role("link", name="Car", exact=True).first.click()
+    page.get_by_role("link", name="Erase this plate").click()
+    page.get_by_role("button", name="Erase for good").click()
+    expect(page.locator("tbody tr")).to_have_count(3)
+    expect(page.get_by_text("DL1CAB1234")).to_have_count(0)

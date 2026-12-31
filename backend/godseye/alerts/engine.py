@@ -6,6 +6,7 @@ from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
 from godseye.alerts.models import Rule, RuleKind
+from godseye.vehicles.service import fold
 
 Point = tuple[float, float]
 
@@ -32,6 +33,8 @@ class RuleSpec:
     seconds: int | None = None
     count: int | None = None
     direction: str = "any"
+    plates: frozenset[str] = frozenset()  # as "fold" makes them
+    plate_mode: str = "listed"
     days: tuple[int, ...] = tuple(range(7))
     starts: time | None = None
     ends: time | None = None
@@ -48,6 +51,8 @@ class RuleSpec:
             seconds=rule.seconds,
             count=rule.count,
             direction=rule.direction,
+            plates=frozenset(fold(p) for p in rule.plates or ()),
+            plate_mode=rule.plate_mode or "listed",
             days=tuple(rule.days),
             starts=rule.starts,
             ends=rule.ends,
@@ -103,6 +108,7 @@ class _Memory:
 @dataclass(frozen=True)
 class Fired:
     rule_id: uuid.UUID
+    kind: RuleKind
     subjects: tuple[Subject, ...]
 
 
@@ -118,10 +124,14 @@ class Engine:
         self._rules = new
 
     def update(
-        self, subjects: list[Subject], at: float, spoiled: bool = False
+        self,
+        subjects: list[Subject],
+        at: float,
+        spoiled: bool = False,
+        plates: dict[uuid.UUID, str] | None = None,
     ) -> tuple[list[Fired], set[uuid.UUID]]:
         """Returns the rules that apply from this picture on, and those that still do.
-        ``spoiled``: the camera is covered or moved."""
+        ``spoiled``: the camera is covered or moved. ``plates``: those read just now."""
         fired, ongoing = [], set()
         for rule in self._rules.values():
             if not rule.active(at):
@@ -132,6 +142,11 @@ class Engine:
             who, hit = [], False
             if rule.kind == RuleKind.TAMPER:
                 hit = self._stay(memory, None, spoiled, at, rule.seconds, LEFT_FOR)
+            elif rule.kind == RuleKind.PLATE:
+                for s in subjects:
+                    plate = (plates or {}).get(s.sighting_id)
+                    if plate and (fold(plate) in rule.plates) == (rule.plate_mode == "listed"):
+                        who.append(s)
             elif rule.kind == RuleKind.LINE:
                 who = [s for s in watched if self._crossed(rule, memory, s, at)]
             elif rule.kind == RuleKind.CROWD:
@@ -150,7 +165,7 @@ class Engine:
                     )
                 ]
             if who or (hit and rule.kind == RuleKind.TAMPER):
-                fired.append(Fired(rule.id, tuple(who)))
+                fired.append(Fired(rule.id, rule.kind, tuple(who)))
             if any(v.fired and v.last == at for v in memory.visits.values()):
                 ongoing.add(rule.id)
             memory.visits = {k: v for k, v in memory.visits.items() if at - v.last < FORGET}

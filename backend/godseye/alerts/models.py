@@ -18,6 +18,7 @@ class RuleKind(StrEnum):
     CROWD = "crowd"  # many are in an area at once
     CAMERA_DOWN = "camera_down"  # the camera gives no picture
     TAMPER = "tamper"  # the camera is covered, or shows another view than usual
+    PLATE = "plate"  # a vehicle with a certain number plate
 
 
 class Severity(StrEnum):
@@ -58,6 +59,9 @@ class Rule(IdMixin, CreatedMixin, Base):
     count: Mapped[int | None]
     # Which side of the line someone must arrive on, walking from its first point to the second.
     direction: Mapped[str] = mapped_column(String(8), default="any")
+    # Number plates, and whether the rule is about those "listed" or all "others".
+    plates: Mapped[list[str]] = mapped_column(ARRAY(String(16)), default=list)
+    plate_mode: Mapped[str] = mapped_column(String(8), default="listed")
     # Monday is 0. Times are in the site's time zone; without them the rule works all day.
     days: Mapped[list[int]] = mapped_column(ARRAY(SmallInteger))
     starts: Mapped[time | None]

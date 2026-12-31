@@ -29,10 +29,21 @@ TRINETRA does not know names or faces. It compares clothing and build, so **it m
 the pictures yourself. If a sighting is of a different person, choose **This is someone else**. Never act against somebody because of a
 match alone.
 
+## Vehicles and number plates
+
+1. **Edit camera**, and turn on finding vehicles. **Vehicles** then lists cars, motorcycles, buses, trucks and bicycles as they pass.
+2. To read number plates, open the site, choose **Change number plates**, turn it on, say why, and choose how soon plates are forgotten.
+3. Under **Vehicles**, search for a plate or a part of it. Open a vehicle to see its picture and where else at the site the plate was read.
+
+Plates can be misread, so compare them with the picture. The camera must show the plate large and sharp: one aimed at a gate or
+barrier works far better than one that overlooks a car park. To be told about certain vehicles, add an alert rule with their plates. It can also warn
+about every plate that is *not* on your list.
+
 ## Alerts and incidents
 
 1. On a camera's page choose **Alert rules → Add rule**: someone in an area, crossing a line, staying too long, too many at once,
-   the camera stops working, or somebody covers or moves it. Mark the area on the picture, and set the hours. Rules about people need **Find people** turned on.
+   a certain number plate, the camera stops working, or somebody covers or moves it. Mark the area on the picture, and set the hours. Rules about people need **Find people** turned on, and those
+   about plates need number plates turned on at the site.
 2. New alerts are counted in the menu. Open one, choose **I am looking at it**, and close it when it is dealt with.
 3. **Make it an incident** if there is more to it. An incident collects alerts and notes in one place.
 4. To get alerts by email, first set up the mail server in `/etc/trinetra/settings.env`, then choose what to get on your account page.
@@ -53,7 +64,7 @@ fills up. Under **Recordings** choose a camera and time, and **Save this as a fi
 | Role | Can do |
 |---|---|
 | Viewer | Watch cameras at chosen sites |
-| Security operator | Also handle alerts and follow people |
+| Security operator | Also handle alerts, follow people and search vehicles |
 | Site administrator | Manage cameras at chosen sites |
 | Organisation administrator | Manage every site, camera and person |
 | Auditor | Read the activity log, but not watch video |

@@ -23,6 +23,7 @@ from godseye.footage import files
 from godseye.footage.models import Footage
 from godseye.gateways.models import Gateway, GatewayCommand, Outbox
 from godseye.people.models import Person, Sighting
+from godseye.vehicles import service as vehicles
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +44,9 @@ KINDS: dict[str, tuple[type, tuple[str, ...]]] = {
             "suggested_person_id",
             "suggested_score",
             "corrected",
+            "vehicle",
+            "plate",
+            "plate_score",
         ),
     ),
     "sighting_pictures": (Sighting, ("id", "picture")),
@@ -95,6 +99,8 @@ KINDS: dict[str, tuple[type, tuple[str, ...]]] = {
         ),
     ),
 }
+# Not sent by gateways from before 0007. The site must not lose its rows for that.
+NEWER = {"sightings": {"vehicle", "plate", "plate_score"}}
 ROWS = 500
 BYTES = 3_000_000
 PICTURE = 2_000_000
@@ -182,6 +188,10 @@ class Receiver:
         # Erased here, but the gateway has not heard yet. It must not bring them back.
         self.erased = {uuid.UUID(b["person_id"]) for k, b in waiting if k == "erase"}
         self.nobody = not self.site.reid_enabled or any(k == "forget_site" for k, _ in waiting)
+        self.no_plates = not self.site.plates_enabled or any(
+            k == "forget_plates" for k, _ in waiting
+        )
+        self.erased_plates = {vehicles.fold(b["plate"]) for k, b in waiting if k == "forget_plate"}
         self.refused = 0
 
     def store(self, items: list[dict]) -> None:
@@ -203,7 +213,7 @@ class Receiver:
             if kind in ("persons", "sightings", "footage"):
                 self._delete(model, uuid.UUID(row_id))
             return
-        if set(row) != set(names):
+        if set(row) - set(names) or set(names) - set(row) - NEWER.get(kind, set()):
             raise Refused
         getattr(self, f"_{kind}")(_decode(model, row))
 
@@ -253,6 +263,13 @@ class Receiver:
             v["suggested_score"] = None
         if v["person_id"] is None:
             v["match_score"] = None
+        if v.get("vehicle") not in (None, *vehicles.TYPES):
+            raise Refused
+        if v.get("plate") is not None:
+            if v["plate"] != vehicles.tidy(v["plate"]):
+                raise Refused
+            if self.no_plates or vehicles.fold(v["plate"]) in self.erased_plates:
+                v["plate"] = v["plate_score"] = None
         self._put(Sighting, v, Sighting.camera_id.in_(self.cameras))
 
     def _picture(self, picture: bytes | None) -> bytes | None:
@@ -261,9 +278,19 @@ class Receiver:
         return picture
 
     def _sighting_pictures(self, v: dict) -> None:
-        picture = None if self.nobody else self._picture(v["picture"])
         mine = (Sighting.id == v["id"]) & Sighting.camera_id.in_(self.cameras)
+        seen = self.db.execute(select(Sighting.kind, Sighting.plate).where(mine)).first()
+        if seen is None:
+            return
+        # A vehicle keeps its picture as long as its plate, which arrived before.
+        unwanted = seen.plate is None if seen.kind == "vehicle" else self.nobody
+        picture = None if unwanted else self._picture(v["picture"])
         self.db.execute(update(Sighting).where(mine).values(picture=picture))
+
+    def _forgotten(self, detail: str | None) -> bool:
+        """Whether an alert names a plate that was erased here."""
+        text = vehicles.fold(detail or "")
+        return self.no_plates or any(plate in text for plate in self.erased_plates)
 
     def _alerts(self, v: dict) -> None:
         self._own(v["camera_id"])
@@ -273,6 +300,8 @@ class Receiver:
             select(Rule.id).where(Rule.id == v["rule_id"], Rule.camera_id == v["camera_id"])
         ):
             v["rule_id"] = None  # deleted here meanwhile
+        if v["kind"] == "plate" and self._forgotten(v["detail"]):
+            v["detail"] = None
         new = self.db.get(Alert, v["id"]) is None
         # Who handles it and how it ended is decided here.
         own = Alert.site_id == self.site.id
@@ -282,7 +311,10 @@ class Receiver:
 
     def _alert_pictures(self, v: dict) -> None:
         mine = (Alert.id == v["id"]) & (Alert.site_id == self.site.id)
-        self.db.execute(update(Alert).where(mine).values(picture=self._picture(v["picture"])))
+        alert = self.db.execute(select(Alert.kind, Alert.detail).where(mine)).first()
+        erased = alert and alert.kind == "plate" and alert.detail is None
+        picture = None if erased else self._picture(v["picture"])
+        self.db.execute(update(Alert).where(mine).values(picture=picture))
 
     def _alert_events(self, v: dict) -> None:
         here = select(Alert.id).where(Alert.site_id == self.site.id)

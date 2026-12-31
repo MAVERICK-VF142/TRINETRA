@@ -39,6 +39,9 @@ class Site(IdMixin, CreatedMixin, Base):
     # Re-identification: recognising the same person again on this site's cameras.
     reid_enabled: Mapped[bool] = mapped_column(default=False)
     reid_keep_hours: Mapped[int] = mapped_column(default=24)
+    # Reading number plates.
+    plates_enabled: Mapped[bool] = mapped_column(default=False)
+    plates_keep_hours: Mapped[int] = mapped_column(default=24)
     last_person_number: Mapped[int] = mapped_column(default=0)
     alert_keep_days: Mapped[int] = mapped_column(default=30)
     footage_keep_days: Mapped[int] = mapped_column(default=7)

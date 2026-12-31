@@ -37,6 +37,9 @@ export default function SitePage() {
             <h2>God&apos;s Eye</h2>
             <p>{s.reid_enabled ? `On. People are forgotten ${count(s.reid_keep_hours, "hour")} after they were last seen.` : "Off. People are not followed between this site's cameras."}</p>
             {can("reid:manage") && <p><Link className="button" href={`/sites/reidentification/?id=${id}`}>Change God&apos;s Eye</Link></p>}
+            <h2>Number plates</h2>
+            <p>{s.plates_enabled ? `Read, and forgotten ${count(s.plates_keep_hours, "hour")} after the vehicle was last seen.` : "Not read."}</p>
+            {can("reid:manage") && <p><Link className="button" href={`/sites/plates/?id=${id}`}>Change number plates</Link></p>}
             <h2>Recordings</h2>
             <p>Footage is deleted after {count(s.footage_keep_days, "day")}.</p>
             <p><Link className="button" href={`/sites/recordings/?id=${id}`}>{manage ? "Change it, or see what was deleted" : "See what was deleted"}</Link></p>

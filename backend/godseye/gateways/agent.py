@@ -30,6 +30,7 @@ from godseye.people.models import Person, Sighting
 from godseye.sites.models import Site
 from godseye.streams import tokens
 from godseye.streams.models import ServiceHeartbeat
+from godseye.vehicles import service as vehicles
 
 log = logging.getLogger(__name__)
 
@@ -102,6 +103,18 @@ def _forget_site(db: Session, body: dict) -> dict:
     return {}
 
 
+def _forget_plate(db: Session, body: dict) -> dict:
+    for site_id in db.scalars(select(Site.id)).all():
+        vehicles.forget_plate(db, site_id, body["plate"])
+    return {}
+
+
+def _forget_plates(db: Session, body: dict) -> dict:
+    for site_id in db.scalars(select(Site.id)).all():
+        vehicles.forget_site(db, site_id)
+    return {}
+
+
 def _close_alert(db: Session, body: dict) -> dict:
     # So that the next time the rule applies starts a new alert here too.
     if alert := db.get(Alert, uuid.UUID(body["alert_id"]), with_for_update=True):
@@ -115,6 +128,8 @@ COMMANDS = {
     "similar": _similar,
     "erase": _erase,
     "forget_site": _forget_site,
+    "forget_plate": _forget_plate,
+    "forget_plates": _forget_plates,
     "close_alert": _close_alert,
 }
 

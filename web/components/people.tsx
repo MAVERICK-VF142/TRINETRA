@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { type Camera, type Detections, type PersonSummary, useApi } from "@/lib/api";
-import { ago, count } from "@/lib/format";
+import { ago, count, vehicleName } from "@/lib/format";
 
 /** A person's picture. Decorative where the number stands next to it. */
 export function Portrait({ sighting, alt = "" }: { sighting: string | null; alt?: string }) {
@@ -33,11 +33,11 @@ export function Boxes({ camera }: { camera: Camera }) {
   const size = height / 22;
   return (
     <svg className="boxes" viewBox={`0 0 ${width} ${height}`} role="group" aria-label="People and vehicles in the picture">
-      {data.boxes.map(({ box: [x1, y1, x2, y2], sighting_id, kind, person }) => {
+      {data.boxes.map(({ box: [x1, y1, x2, y2], sighting_id, kind, vehicle, person }) => {
         const shape = (
           <>
             <rect x={x1 * width} y={y1 * height} width={(x2 - x1) * width} height={(y2 - y1) * height} />
-            <text x={x1 * width} y={Math.max(size, y1 * height - size / 3)} fontSize={size}>{person ? `Person ${person.number}` : kind === "vehicle" ? "Vehicle" : "Person"}</text>
+            <text x={x1 * width} y={Math.max(size, y1 * height - size / 3)} fontSize={size}>{person ? `Person ${person.number}` : kind === "vehicle" ? vehicleName({ type: vehicle }) : "Person"}</text>
           </>
         );
         return person

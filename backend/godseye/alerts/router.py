@@ -30,6 +30,7 @@ from godseye.incidents.models import Incident
 from godseye.people.models import Person, Sighting
 from godseye.people.router import PersonRef
 from godseye.sites.models import Site
+from godseye.vehicles.service import tidy
 
 router = APIRouter(prefix="/api/v1", tags=["alerts"])
 
@@ -54,6 +55,8 @@ class RuleIn(BaseModel):
     seconds: int | None = Field(None, ge=1, le=86400)
     count: int | None = Field(None, ge=2, le=100)
     direction: Literal["any", "left", "right"] = "any"
+    plates: list[Annotated[str, Field(max_length=24)]] = Field(default=[], max_length=500)
+    plate_mode: Literal["listed", "others"] = "listed"
     days: list[Annotated[int, Field(ge=0, le=6)]] = Field(
         default=list(range(7)), min_length=1, max_length=7
     )
@@ -66,6 +69,8 @@ class RuleIn(BaseModel):
         kind = self.kind
         if kind in (RuleKind.CAMERA_DOWN, RuleKind.TAMPER):
             self.points, self.people, self.vehicles = [], False, False
+        elif kind == RuleKind.PLATE:
+            self.points, self.people, self.vehicles = [], False, True
         elif not (self.people or self.vehicles):
             raise ValueError("choose people, vehicles or both")
         if kind == RuleKind.LINE:
@@ -82,6 +87,14 @@ class RuleIn(BaseModel):
             self.count = None
         elif self.count is None:
             raise ValueError("give the number that is too many")
+        if kind != RuleKind.PLATE:
+            self.plates, self.plate_mode = [], "listed"
+        else:
+            self.plates = sorted({tidy(p) for p in self.plates} - {""})
+            if not self.plates:
+                raise ValueError("give at least one number plate")
+            if any(not 4 <= len(p) <= 12 for p in self.plates):
+                raise ValueError("a number plate has 4 to 12 letters and digits")
         if kind != RuleKind.LINE:
             self.direction = "any"
         if (self.starts is None) != (self.ends is None):
@@ -110,6 +123,8 @@ class RuleOut(BaseModel):
     seconds: int | None
     count: int | None
     direction: str
+    plates: list[str]
+    plate_mode: str
     days: list[int]
     starts: time | None
     ends: time | None

@@ -21,6 +21,7 @@ const NAV = [
   { href: "/alerts/", label: "Alerts", needs: "alert:handle" },
   { href: "/incidents/", label: "Incidents", needs: "alert:handle" },
   { href: "/gods-eye/", label: "God's Eye", needs: "person:search" },
+  { href: "/vehicles/", label: "Vehicles", needs: "vehicle:search" },
   { href: "/cameras/", label: "Cameras", needs: "camera:read" },
   { href: "/sites/", label: "Sites", needs: "site:read" },
   { href: "/people/", label: "People", needs: "user:manage" },

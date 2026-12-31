@@ -1,12 +1,12 @@
 # AI engine
 
-How TRINETRA finds people and vehicles, follows people between cameras, how well it does so, and what must be settled before selling it.
+How TRINETRA finds people and vehicles, reads number plates, follows people between cameras, how well it does so, and what must be settled before selling it.
 
 ## How it works
 
 One process, `godseye vision`, handles every camera with finding people or vehicles turned on. About five times a second for each camera it:
 
-1. **Finds people and vehicles** in the newest picture with YOLOX. Cars, motorcycles, buses and trucks all count as vehicles.
+1. **Finds people and vehicles** in the newest picture with YOLOX. Cars, motorcycles, buses, trucks and bicycles count as vehicles, and each keeps the type that most pictures agreed on.
 2. **Follows them within the camera** by movement, using the ByteTrack method. Steps 3 and 4 are for people only.
 3. **Describes how they look.** From up to 10 clear views it makes a list of 768 numbers. Views where someone is small, cut off or hidden behind another person are not used.
 4. **Decides who it is** after 4 clear views, by comparing with everyone still remembered at that site.
@@ -20,6 +20,20 @@ One process, `godseye vision`, handles every camera with finding people or vehic
 Likeness is the average of the three most similar earlier sightings. Two people in the same picture never get the same number.
 Nobody is compared between sites. When the machine is too slow, it skips pictures instead of falling behind, and live video is not affected.
 
+## Number plates
+
+At sites where it is turned on, the worker also looks at each vehicle up to 30 times, at most every 0.4 seconds, until its plate is clear.
+One small model finds the plate, a second one reads it. A plate is stored only when two readings say exactly the same, and in
+both the least certain character scored 0.6 or more. After that the vehicle is not read again.
+
+A plate is the only thing that connects a vehicle's appearances on several cameras. Vehicles are never matched by how they look. Characters
+that cameras confuse count as the same in searches and alerts: O, Q, D and 0; I and 1; Z and 2; S and 5; G and 6; B and 8. So a search can also find
+a plate that only looks similar. Compare it with the picture.
+
+**How well this works has not been measured.** It read one of two sample pictures correctly and gave no answer for the other. India is not
+among the regions that the reader's authors list, so test it on your own cameras before relying on it. Plates with two lines, as on
+many motorcycles, are likely to be harder. A camera needs to show the plate large and sharp: plates less than 32 pixels wide are ignored.
+
 ## Alert rules
 
 After each picture, the worker checks the camera's rules against the point where each person or vehicle touches the ground:
@@ -31,6 +45,7 @@ the middle of the bottom edge of its outline.
 | Crossing a line | Their path passes between the ends of the line, in the chosen direction. Standing on it does not count. |
 | Staying too long | They are inside for the whole time, with gaps of up to 3 seconds |
 | Too many at once | The number is reached for 2 seconds. It must stay lower for 10 seconds before it counts again. |
+| A certain number plate | A plate on the list was read, or any plate that is not on it. Each plate gets an alert of its own. |
 | Camera stopped | There was no picture for the chosen time. The stream supervisor checks this one, not the worker. |
 
 A repeat within the rule's quiet time joins its open alert, and so does a cause that simply goes on. After an operator closes the
@@ -101,14 +116,18 @@ The database of that machine is on a hard disk, where waiting for one save takes
 a rule applies. With the same four cameras that raised it from 10 to 17 pictures a second. If the power fails, about the last second
 of sightings can be lost.
 
+Finding and reading a plate took about 160 ms on a processor with two cores. It has not been measured on the machine above.
+
 ## Models and licences
 
 | Model | Published licence | Trained on |
 |---|---|---|
 | [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX) | Apache-2.0 | COCO |
 | [Youtu ReID](https://github.com/opencv/opencv_zoo/tree/main/models/person_reid_youtureid) | Apache-2.0 | [Market-1501, DukeMTMC and MSMT17](https://github.com/ReID-Team/ReID_extra_testdata), as far as its authors state |
+| [Plate finder](https://github.com/ankandrew/open-image-models), YOLOv9-t | MIT | Not checked |
+| [Plate reader](https://github.com/ankandrew/cnn-ocr-lp), CCT-XS | MIT | Not checked |
 
-**Settle this before selling TRINETRA.** The Youtu ReID file is offered under Apache-2.0, but it was trained on academic datasets.
+**Settle this before selling TRINETRA.** For the two plate models, find out what they were trained on, and whether the YOLOv9 design has terms of its own. The Youtu ReID file is offered under Apache-2.0, but it was trained on academic datasets.
 [DukeMTMC was withdrawn in 2019](https://arxiv.org/pdf/2303.13735), and we have not confirmed that the other two allow commercial use.
 Before a commercial release, get legal advice or train a replacement on data with clear rights. The model is one file behind one class,
 so replacing it is a small change, but the limits above must then be measured again.

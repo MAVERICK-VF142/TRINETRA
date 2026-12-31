@@ -9,7 +9,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-# Both are published under Apache-2.0. See docs/AI_ENGINE.md for what they were trained on.
+# The first three are published under Apache-2.0, those for number plates under MIT. See docs/AI_ENGINE.md for what they were trained on.
 MODELS = {
     "yolox_s.onnx": (
         "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_s.onnx",
@@ -23,6 +23,15 @@ MODELS = {
         "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/"
         "person_reid_youtureid/person_reid_youtu_2021nov.onnx",
         "0579683334d4b9440221606dcb461656dd0dc64143b18f48faedaced9b4f580d",
+    ),
+    "plate_finder.onnx": (
+        "https://github.com/ankandrew/open-image-models/releases/download/assets/"
+        "yolo-v9-t-384-license-plates-end2end.onnx",
+        "888397b96d761c89db40bc9c305838e8652660f5e282c2cadebbe8d2951a77a8",
+    ),
+    "plate_reader.onnx": (
+        "https://github.com/ankandrew/cnn-ocr-lp/releases/download/arg-plates/cct_xs_v2_global.onnx",
+        "8031afb5fdc6b4d80462c9d542f1284ebd2cfddf5dbacd62609848d7e2855f44",
     ),
 }
 

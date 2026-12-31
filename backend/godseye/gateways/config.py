@@ -20,6 +20,8 @@ SITE = (
     "authorized_networks",
     "reid_enabled",
     "reid_keep_hours",
+    "plates_enabled",
+    "plates_keep_hours",
     "alert_keep_days",
     "footage_keep_days",
 )
@@ -47,6 +49,8 @@ RULE = (
     "seconds",
     "count",
     "direction",
+    "plates",
+    "plate_mode",
     "days",
     "starts",
     "ends",

@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ForeignKey, Index, LargeBinary, String, UniqueConstraint
+from sqlalchemy import ForeignKey, Index, LargeBinary, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship
 
@@ -36,6 +36,7 @@ class Sighting(IdMixin, Base):
         Index("ix_sightings_camera_started", "camera_id", "started_at"),
         Index("ix_sightings_person_id", "person_id"),
         Index("ix_sightings_ended_at", "ended_at"),
+        Index("ix_sightings_plate", "plate", postgresql_where=text("plate IS NOT NULL")),
     )
 
     camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"))
@@ -58,6 +59,10 @@ class Sighting(IdMixin, Base):
     # Appearance as 16-bit floats, and a small JPEG. Both only with re-identification on.
     vector: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
     picture: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
+    # Only for vehicles: car, motorcycle, bus, truck or bicycle, and the number plate.
+    vehicle: Mapped[str | None] = mapped_column(String(12))
+    plate: Mapped[str | None] = mapped_column(String(16))
+    plate_score: Mapped[float | None]
     camera: Mapped[Camera] = relationship()
     person: Mapped[Person | None] = relationship(
         back_populates="sightings", foreign_keys=[person_id]

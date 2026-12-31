@@ -24,7 +24,8 @@ Each phase ends with working, tested software. A phase is done when its exit che
 ### Left out of Phase 6
 
 - **Unusual movement** has no rule. Rules for a camera that is covered, moved or gives no picture exist.
-- **Vehicles** are found, but accuracy on vehicles has not been measured, and they get no number between cameras.
+- **Vehicles** get a type, and at sites that allow it their number plate, which connects cameras. Accuracy has not been measured for either,
+  and Indian plates have not been tried. See [number plates](AI_ENGINE.md#number-plates).
 - **Email** was tested with a stand-in mail server, not a real one. There are no text messages or phone notifications.
 - **The site map** is a drawing that you upload. Map images from an outside service would tell it where the sites are.
 

@@ -8,7 +8,7 @@ and recognises them again on the next camera, so an operator sees one path throu
 TRINETRA began in 2024 as an experiment in tracking objects in 360° video. It is being rebuilt from scratch, reusing none of that code.
 
 > **Status: early development, not usable yet.** Accounts, sites, cameras, live video,
-> the web dashboard, following people between cameras, alerts, incidents, recording and gateways for other sites work. The [status table](#status) shows where each part stands.
+> the web dashboard, following people between cameras, vehicles, alerts, incidents, recording and gateways for other sites work. The [status table](#status) shows where each part stands.
 
 ## What we are building
 
@@ -17,8 +17,9 @@ TRINETRA is meant to run on your own hardware and bring your cameras together:
 
 - **One place for every camera.** RTSP, ONVIF, USB, and compatible NVRs and DVRs, organised by site, building, floor and zone.
 - **God's Eye re-identification.** Each person gets an ID that follows them across a site's cameras, with a timeline of where they were seen.
+- **Vehicles and number plates.** Cars, motorcycles, buses, trucks and bicycles, with search by plate where a site allows it. Accuracy is not measured yet.
 - **Live view in the browser**, without handing camera passwords or addresses to the browser.
-- **Useful alerts.** Person and vehicle detection, restricted zones, line crossing, loitering, crowding and blocked cameras.
+- **Useful alerts.** Person and vehicle detection, restricted zones, line crossing, loitering, crowding, listed number plates and blocked cameras.
 - **Recording and playback**, with retention limits you set and footage that is deleted on time.
 - **Investigation.** Review events, open incidents and export evidence with integrity hashes and an access log.
 - **Many sites.** Each site keeps working when its link to the central server drops, then catches up.

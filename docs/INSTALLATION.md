@@ -73,6 +73,8 @@ cd trinetra-NEW
 ./deploy/install.sh
 ```
 
+Upgrade the centre before its gateways: it understands older gateways, but not newer ones.
+
 It makes a backup first. If the new version does not start, the old one comes back with its data. Cameras are not watched or recorded for
 a short time while it switches.
 

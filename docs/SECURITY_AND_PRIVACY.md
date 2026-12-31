@@ -11,6 +11,7 @@ encrypted camera credentials and access checks on live video exist. So do record
 | Stolen or guessed passwords | Argon2id hashing, sign-in throttling, MFA, sessions that can be revoked |
 | Staff looking beyond their job | Roles, per-site access, audit log |
 | Following a person without good reason | Re-identification off by default, short expiry, separate permission, logged searches |
+| Following a vehicle without good reason | Reading plates off by default, short expiry, separate permission, logged searches |
 | Camera passwords leaking | Encrypted at rest, removed from logs, never sent to browsers |
 | Using the server to reach other systems | Camera addresses must be inside networks an administrator approved |
 | Watching after access is removed | Short-lived tokens, and active viewers are disconnected |
@@ -19,7 +20,7 @@ encrypted camera credentials and access checks on live video exist. So do record
 
 ## Roles
 
-| Role | Scope | Live video | Follow people | Manage cameras | Approve networks, switch God's Eye, erase people | Manage users | Audit log |
+| Role | Scope | Live video | Follow people and vehicles | Manage cameras | Approve networks, switch God's Eye and number plates, erase people and plates | Manage users | Audit log |
 |---|---|---|---|---|---|---|---|
 | Super administrator | Everything | Yes | Yes | Yes | Yes | Yes | Yes |
 | Organisation administrator | Own organisation | Yes | Yes | Yes | Yes | Yes | Yes |
@@ -45,6 +46,11 @@ so adding a camera to a new network always involves a second level of authority.
 - **Re-identification is limited.** Person IDs are numbers, not names. They work within one site, are off until an organisation
   administrator turns them on, expire automatically, and every search is logged. There is no facial recognition.
 - **Appearance data is personal data.** It can single a person out even without a name, so it is protected and deleted like footage.
+- **Number plates are personal data.** They lead to a person. Reading them is off until an organisation administrator turns it on with a
+  reason. Plates and vehicle pictures are deleted after 24 hours unless the site sets another limit, up to 30 days. Searching for a plate and
+  opening a vehicle that has one are logged. Turning it off erases every plate at the site. That a vehicle passed, and its type, is kept for up to 90 days.
+- **Alerts keep the plate they name** for as long as other alerts. Erasing a plate clears it from alerts too, if the vehicle is still
+  remembered. The list of plates in an alert rule, and the plates that people searched for, are not erased with it.
 - **Limited retention.** Footage is kept for 7 days unless the site sets another limit, up to a year. Indefinite retention is not an
   option. Each site's page shows what was deleted, when and why.
 - **Exports leave these limits.** Only administrators can save footage as a file, they must give a reason, and it is logged. The

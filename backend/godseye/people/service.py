@@ -115,7 +115,7 @@ def forget_site(db: Session, site_id: uuid.UUID) -> None:
     at_site = select(Camera.id).where(Camera.site_id == site_id)
     db.execute(
         update(Sighting)
-        .where(Sighting.camera_id.in_(at_site))
+        .where(Sighting.camera_id.in_(at_site), Sighting.kind == "person")
         .values(
             person_id=None,
             suggested_person_id=None,

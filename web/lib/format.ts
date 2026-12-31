@@ -1,4 +1,4 @@
-import type { Alert, CameraState, Role, Rule, RuleKind, Severity } from "./api";
+import type { VehicleType, Alert, CameraState, Role, Rule, RuleKind, Severity } from "./api";
 
 export const STATE_LABEL: Record<CameraState, string> = {
   pending: "Waiting to start",
@@ -71,6 +71,7 @@ export const RULE_KIND: Record<RuleKind, string> = {
   crowd: "Too many at once",
   camera_down: "The camera stops working",
   tamper: "The camera is covered or moved",
+  plate: "A certain number plate is seen",
 };
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const dayName = (day: number) => DAYS[day]!;
@@ -92,6 +93,7 @@ export function explain(r: Rule): string {
     crowd: `When ${r.count} or more ${many} are ${where}`,
     camera_down: `When there is no picture for ${duration(r.seconds ?? 0)}`,
     tamper: `When the camera is covered or moved for ${duration(r.seconds ?? 0)}`,
+    plate: r.plate_mode === "others" ? `When a number plate is seen that is not one of ${count(r.plates.length, "listed plate")}` : `When one of these number plates is seen: ${r.plates.slice(0, 5).join(", ")}${r.plates.length > 5 ? ` and ${r.plates.length - 5} more` : ""}`,
   }[r.kind];
   const days = r.days.length === 7 ? "" : `, on ${r.days.map(dayName).join(", ")}`;
   const hours = r.starts && r.ends ? `, from ${r.starts.slice(0, 5)} to ${r.ends.slice(0, 5)}` : "";
@@ -116,3 +118,12 @@ export function localInput(ms: number): string {
   const d = new Date(ms);
   return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
 }
+
+export const VEHICLES: Record<VehicleType, { one: string; many: string }> = {
+  car: { one: "Car", many: "Cars" },
+  motorcycle: { one: "Motorcycle", many: "Motorcycles" },
+  bus: { one: "Bus", many: "Buses" },
+  truck: { one: "Truck", many: "Trucks" },
+  bicycle: { one: "Bicycle", many: "Bicycles" },
+};
+export const vehicleName = (v: { type?: VehicleType | null }) => (v.type ? VEHICLES[v.type].one : "Vehicle");

@@ -29,6 +29,8 @@ class Track:
     started: float
     seen: float
     hits: int = 1
+    # For detections that also have a class: how often it was which, weighed by the score.
+    votes: dict[int, float] = field(default_factory=dict)
     # Kalman filter over centre, width and height, and their speed per second.
     mean: np.ndarray = field(default=None, repr=False)
     spread: np.ndarray = field(default=None, repr=False)
@@ -57,6 +59,12 @@ class Track:
         self.spread = self.spread - gain @ self.spread[:4]
         self.box, self.score, self.seen = detection[:4].copy(), float(detection[4]), at
         self.hits += 1
+        self.vote(detection)
+
+    def vote(self, detection: np.ndarray) -> None:
+        if len(detection) > 5:
+            kind = int(detection[5])
+            self.votes[kind] = self.votes.get(kind, 0.0) + float(detection[4])
 
     @property
     def expected(self) -> np.ndarray:
@@ -93,6 +101,7 @@ class Tracker:
                 self.tracks.append(
                     Track(self._next_id, detection[:4].copy(), float(detection[4]), at, at)
                 )
+                self.tracks[-1].vote(detection)
                 self._next_id += 1
 
         def alive(t: Track) -> bool:

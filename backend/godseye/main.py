@@ -26,6 +26,7 @@ from godseye.people.router import router as people_router
 from godseye.sites.plans import router as plans_router
 from godseye.sites.router import router as sites_router
 from godseye.streams.router import router as streams_router
+from godseye.vehicles.router import router as vehicles_router
 
 log = logging.getLogger("godseye.access")
 
@@ -107,6 +108,7 @@ def create_app() -> FastAPI:
         sites_router,
         cameras_router,
         people_router,
+        vehicles_router,
         plans_router,
         alerts_router,
         incidents_router,

@@ -280,6 +280,79 @@ def test_switching_gods_eye_off_while_the_site_was_away(place):
         assert db.scalar(select(Site.reid_enabled)) is False
 
 
+def drove_past(place, plate, alert=True):
+    """A vehicle whose plate was read at the site, and the alert about it."""
+    with place.sessions() as db:
+        now = utcnow()
+        sighting = Sighting(
+            camera_id=place.camera.id,
+            kind="vehicle",
+            vehicle="car",
+            plate=plate,
+            plate_score=0.9,
+            picture=JPEG,
+            started_at=now,
+            ended_at=now,
+        )
+        db.add(sighting)
+        db.flush()
+        if alert:
+            ids, detail = [sighting.id], f"Number plate {plate}"
+            alerts.raise_alert(db, place.rule.id, now, ids, lambda: JPEG, detail)
+        db.commit()
+        return sighting.id
+
+
+@pytest.fixture
+def plates(place):
+    place.world.site.plates_enabled = True
+    place.rule.kind, place.rule.plates = "plate", ["DL1CAB1234"]
+    place.rule.quiet_minutes = 0
+    place.db.commit()
+    place.step()
+    return place
+
+
+def test_plates_reach_the_centre_also_without_gods_eye(plates):
+    plates.world.site.reid_enabled = False
+    plates.db.commit()
+    plates.step()
+    with plates.sessions() as db:
+        assert db.scalar(select(Site.plates_enabled)) is True
+        assert db.scalar(select(Rule.plates)) == ["DL1CAB1234"]
+    drove_past(plates, "DL1CAB1234")
+    plates.step()
+    names = ("vehicle", "plate", "plate_score", "picture")
+    centre, site = plates.both(Sighting, *(getattr(Sighting, n) for n in names))
+    assert centre == site == [("car", "DL1CAB1234", 0.9, JPEG)]
+
+
+@pytest.mark.parametrize("everything", [False, True])
+def test_plates_erased_while_the_site_was_away(plates, everything):
+    first = drove_past(plates, "DL1CAB1234")
+    plates.step()
+    plates.line.up = False
+    drove_past(plates, "DL1CA81234")  # the same plate, misread
+    other = drove_past(plates, "MH12DE0001", alert=False)
+    admin = plates.world.as_("org_admin")
+    if everything:
+        url = f"/api/v1/sites/{plates.world.site.id}/plates"
+        body = {"enabled": False, "reason": "No longer needed here"}
+        assert admin.put(url, json=body).status_code == 200
+    else:
+        assert admin.delete(f"/api/v1/vehicles/{first}/plate").status_code == 204
+    plates.line.up = True
+    plates.agent.step()  # what waited arrives before the site has heard of it
+    for _ in range(3):
+        left = {} if everything else {other: "MH12DE0001"}
+        for rows in plates.both(Sighting, Sighting.id, Sighting.plate, Sighting.picture)[:1]:
+            assert {r.id: r.plate for r in rows if r.plate or r.picture} == left
+        assert {(a.detail, a.picture) for a in plates.db.query(Alert)} == {(None, None)}
+        plates.step()
+    centre, site = plates.both(Sighting, Sighting.id, Sighting.plate, Sighting.picture)
+    assert centre == site
+
+
 def test_corrections_are_made_at_the_site(place, monkeypatch):
     """The centre asks, and the answer comes with the next exchange."""
     place.step()

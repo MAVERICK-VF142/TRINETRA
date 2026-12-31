@@ -22,6 +22,9 @@ class Permission(StrEnum):
     AUDIT_READ = "audit:read"
     # See the people followed between cameras, and correct wrong matches.
     PERSON_SEARCH = "person:search"
+    # See vehicles, and search number plates.
+    VEHICLE_SEARCH = "vehicle:search"
+    # Decide where people are followed and number plates are read, and erase them.
     REID_MANAGE = "reid:manage"
     # See and handle alerts, and work on incidents.
     ALERT_HANDLE = "alert:handle"
@@ -33,7 +36,7 @@ class Permission(StrEnum):
 
 P = Permission
 _VIEWER = {P.SITE_READ, P.CAMERA_READ, P.CAMERA_VIEW_LIVE}
-_OPERATOR = _VIEWER | {P.PERSON_SEARCH, P.ALERT_HANDLE, P.FOOTAGE_VIEW}
+_OPERATOR = _VIEWER | {P.PERSON_SEARCH, P.VEHICLE_SEARCH, P.ALERT_HANDLE, P.FOOTAGE_VIEW}
 _SITE_ADMIN = _OPERATOR | {P.CAMERA_MANAGE, P.RULE_MANAGE, P.FOOTAGE_EXPORT}
 _ORG_ADMIN = _SITE_ADMIN | {
     P.USER_MANAGE,

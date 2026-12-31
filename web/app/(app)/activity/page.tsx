@@ -30,6 +30,9 @@ const ACTIONS: Record<string, string> = {
   "person.merged": "Joined two people",
   "person.split": "Separated a sighting",
   "person.erased": "Erased someone",
+  "plate.searched": "Searched a number plate",
+  "plate.viewed": "Followed a number plate",
+  "plate.erased": "Erased a number plate",
   "footage.viewed": "Watched a recording",
   "footage.exported": "Saved footage as a file",
   "footage.downloaded": "Downloaded footage",
@@ -54,6 +57,7 @@ const ACTIONS: Record<string, string> = {
   "camera.placed": "Placed a camera on a map",
   "site.alert_keep_changed": "Changed how long alerts are kept",
   "site.reidentification_changed": "Changed God's Eye",
+  "site.plates_changed": "Changed reading number plates",
 };
 const SIZE = 100;
 

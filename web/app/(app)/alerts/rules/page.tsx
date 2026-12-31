@@ -5,15 +5,16 @@ import { useSearchParams } from "next/navigation";
 import { Level } from "@/components/alerts";
 import { useMe } from "@/components/shell";
 import { Loaded, Page } from "@/components/ui";
-import { type Camera, type Rule, useApi } from "@/lib/api";
+import { type Camera, type Rule, type Site, useApi } from "@/lib/api";
 import { count, explain } from "@/lib/format";
 
 /** Why a rule that is on can still never raise an alert. */
-function obstacle(rule: Rule, camera?: Camera) {
+function obstacle(rule: Rule, camera?: Camera, site?: Site) {
   if (!camera || !rule.enabled) return null;
   if (!camera.enabled) return "The camera is turned off.";
   if (rule.people && !camera.detect_people) return "This camera is not looking for people.";
   if (rule.vehicles && !camera.detect_vehicles) return "This camera is not looking for vehicles.";
+  if (rule.kind === "plate" && site && !site.plates_enabled) return "Number plates are not being read at this site.";
   return null;
 }
 
@@ -23,6 +24,7 @@ export default function Rules() {
   const manage = can("rule:manage");
   const rules = useApi<Rule[]>(`/rules${id ? `?camera_id=${id}` : ""}`);
   const cameras = useApi<Camera[]>("/cameras?limit=1000");
+  const sites = useApi<Site[]>("/sites");
   const camera = cameras.data?.find((c) => c.id === id);
   return (
     <Page
@@ -37,7 +39,7 @@ export default function Rules() {
             <tbody>
               {list.map((r) => {
                 const camera = cameras.data?.find((c) => c.id === r.camera_id);
-                const problem = obstacle(r, camera);
+                const problem = obstacle(r, camera, sites.data?.find((s) => s.id === r.site_id));
                 return (
                   <tr key={r.id}>
                     <td>{manage ? <Link href={`/alerts/rules/edit/?id=${r.id}`}>{r.name}</Link> : r.name}{!r.enabled && <small className="quiet"> (off)</small>}</td>

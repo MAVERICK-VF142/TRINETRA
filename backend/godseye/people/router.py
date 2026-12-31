@@ -219,7 +219,7 @@ def sighting_picture(
     db: Session = Depends(get_db),
 ):
     sighting = _get_sighting(db, principal, sighting_id)
-    if sighting.picture is None:
+    if sighting.picture is None or sighting.kind != "person":
         raise not_found("Picture")
     return Response(sighting.picture, media_type="image/jpeg")
 
@@ -336,6 +336,7 @@ class Box(BaseModel):
     box: tuple[float, float, float, float]
     sighting_id: uuid.UUID
     kind: str = "person"  # or "vehicle"
+    vehicle: str | None = None  # car, motorcycle and so on
     # Only for those who may search people.
     person: PersonRef | None = None
 
