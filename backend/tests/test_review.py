@@ -1,7 +1,9 @@
 import numpy as np
 import pytest
+from sqlalchemy import update
 from test_people import look, see, site  # noqa: F401
 
+from godseye.core.db import new_session, utcnow
 from godseye.people import matching, review, service
 from godseye.people.models import Person, Sighting
 
@@ -85,9 +87,10 @@ def test_two_numbers_of_one_person_become_one(site):  # noqa: F811
     other = service.new_person(site.db, site.site)
     third, _ = see(site, site.yard, look(1, 0.2), 10)
     give(site, third, other)
+    gone = other.id
     assert again(site) == 1
     assert numbers(site, first, second, third) == [1, 2, 1]
-    assert site.db.get(Person, other.id) is None
+    assert site.db.get(Person, gone) is None
     assert third.match_score > 0.9
     assert again(site) == 0  # and it stays that way
 
@@ -151,3 +154,41 @@ def test_only_where_it_is_on(site, on):  # noqa: F811
     site.db.commit()
     review.Reviewer().step(site.db)
     assert len(set(numbers(site, a, b))) == (2 if on else 1)
+
+
+def test_live_detection_is_never_kept_waiting(site, monkeypatch):  # noqa: F811
+    """The process that watches the cameras holds a sighting and wants the site. The second
+    look must give way; otherwise the database would have to stop one of the two."""
+    a, person = see(site, site.gate, look(1), 30)
+    b, _ = see(site, site.yard, look(2), 20)
+    give(site, b, person)
+    monkeypatch.setattr(review, "TRIES", 2)
+    with new_session() as camera:
+        camera.execute(update(Sighting).where(Sighting.id == b.id).values(ended_at=utcnow()))
+        assert again(site) == 0
+        service.lock_site(camera, site.site.id)  # free again at once
+        camera.commit()
+    assert again(site) == 1
+    assert len(set(numbers(site, a, b))) == 2
+
+
+def test_numbers_do_not_change_when_the_evidence_is_equal():
+    """Two views that are just too different to join stay joined once they were."""
+    v = np.stack([look(1), look(1, 0.98)])
+    assert matching.JOIN - matching.KEEP < v[0] @ v[1] < matching.JOIN + 0.02
+    v[1] = look(1, 1.05)
+    assert matching.JOIN - matching.KEEP < v[0] @ v[1] < matching.JOIN
+    apart, cameras = np.zeros((2, 2), bool), ["gate", "gate"]
+    settled = np.array([True, True])
+    assert matching.second_look(v, cameras, ["p", "p"], settled, apart)[0] == [0, 0]
+    assert matching.second_look(v, cameras, ["p", "q"], settled, apart)[0] == [0, 1]
+    assert matching.second_look(v, cameras, ["p", "p"], ~settled, apart)[0] == [0, 1]
+
+
+def test_who_keeps_the_number():
+    rank = {"a": 1, "b": 2, "c": 3}
+    keep = matching.keep_numbers
+    assert keep([0, 0, 0, 1], ["b", "b", "a", "a"], rank) == {0: "b", 1: "a"}
+    assert keep([0, 0], ["b", "a"], rank) == {0: "a"}
+    assert keep([0, 0, 0], ["a", "a", "c"], rank, {"c"}) == {0: "c"}
+    assert keep([0, 0, 1], ["a", "a", "a"], rank) == {0: "a"}

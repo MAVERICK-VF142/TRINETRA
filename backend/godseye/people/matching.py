@@ -1,7 +1,7 @@
 """Compares how people look. Only numbers here, so that scripts/evaluate_reid.py measures the
 same rules that the product uses."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import numpy as np
 
@@ -15,6 +15,9 @@ JOIN = 0.70
 # Two groups are different people when more than this share of the smaller one was in a picture
 # together with the other. Not a single time: the tracker sometimes outlines somebody twice.
 CLASH = 0.2
+# Sightings that already share a number count as this much more alike, so that numbers do not
+# change back and forth when the evidence is about equal.
+KEEP = 0.05
 
 
 def agreement(scores: list[float]) -> float:
@@ -116,3 +119,37 @@ def groups(
         better = row > best
         nearest[better], best[better] = i, row[better]
     return np.unique(label, return_inverse=True)[1].tolist()
+
+
+def second_look(
+    vectors: np.ndarray,
+    cameras: list,
+    people: list,
+    settled: np.ndarray,
+    apart: np.ndarray,
+    together: list | None = None,
+    never: np.ndarray | None = None,
+) -> tuple[list[int], np.ndarray]:
+    """Groups the sightings, and tells how alike all of them are. ``settled`` marks those whose
+    number comes from an earlier second look; the others are judged as if they had none."""
+    known = [p if s else (i,) for i, (p, s) in enumerate(zip(people, settled, strict=True))]
+    rest = without_look(vectors, cameras, camera_looks(vectors, cameras, known))
+    alike = rest @ rest.T
+    code: dict = {}
+    number = np.array([code.setdefault(k, len(code)) for k in known])
+    kept = alike + KEEP * (number[:, None] == number)
+    return groups(kept, apart, together or [None] * len(people), never=never), alike
+
+
+def keep_numbers(found: list[int], people: list, rank: dict, sure: set | frozenset = frozenset()):
+    """Which person each group stays: the one most of it was, those in ``sure`` before all
+    others, and the lowest ``rank`` if equal. Groups that are left out need a new number."""
+    count = Counter(zip(found, people, strict=True))
+    claims = sorted(count, key=lambda c: (c[1] not in sure, -count[c], rank[c[1]], c[0]))
+    owner: dict = {}
+    taken = set()
+    for group, person in claims:
+        if group not in owner and person not in taken:
+            owner[group] = person
+            taken.add(person)
+    return owner

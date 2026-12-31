@@ -5,14 +5,16 @@ right: two numbers of one person become one, and one number of two people become
 import logging
 import time
 import uuid
-from collections import Counter
 
 import numpy as np
-from sqlalchemy import func, select
+from psycopg.errors import LockNotAvailable
+from sqlalchemy import delete, func, or_, select, text, update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from godseye.cameras.models import Camera
-from godseye.people.matching import agreement, camera_looks, groups, without_look
+from godseye.core.db import utcnow
+from godseye.people.matching import agreement, keep_numbers, second_look
 from godseye.people.models import Person, Sighting
 from godseye.people.service import lock_site, new_person, unpack
 from godseye.sites.models import Site
@@ -20,6 +22,8 @@ from godseye.sites.models import Site
 log = logging.getLogger(__name__)
 
 EVERY = 60.0
+SETTLED = 2 * EVERY  # by this age a sighting has been judged at least once
+TRIES = 5
 MOST = 2000  # latest sightings that are judged together; this many take about 2 seconds
 
 
@@ -35,18 +39,27 @@ def _sightings(site_id: uuid.UUID, *columns):
     )
 
 
-def _decided(db: Session, site_id: uuid.UUID, ids: set[uuid.UUID]) -> dict:
-    columns = Sighting.id, Sighting.person_id, Sighting.corrected, Sighting.not_person_id
-    return {r.id: tuple(r[1:]) for r in db.execute(_sightings(site_id, *columns)) if r.id in ids}
+def _decided(db: Session, ids: list[uuid.UUID]) -> dict | None:
+    """What holds now, locked until the end of the transaction. None if somebody else is
+    writing to one of them: the process that watches the cameras must never wait for us, and
+    two that wait for each other would make the database stop one."""
+    query = (
+        select(Sighting.id, Sighting.person_id, Sighting.corrected, Sighting.not_person_id)
+        .where(Sighting.id.in_(ids), Sighting.vector.is_not(None))
+        .with_for_update(nowait=True)
+    )
+    try:
+        db.execute(text("SET LOCAL lock_timeout = '100ms'"))
+        return {r.id: tuple(r[1:]) for r in db.execute(query)}
+    except OperationalError as error:
+        if not isinstance(error.orig, LockNotAvailable):
+            raise
+        return None
 
 
 def judge(rows) -> tuple[list[int], np.ndarray]:
     """Which rows are one person, and how alike all of them are."""
-    n = len(rows)
     cameras, people = [r.camera_id for r in rows], [r.person_id for r in rows]
-    vectors = np.stack([unpack(r.vector) for r in rows])
-    vectors = without_look(vectors, cameras, camera_looks(vectors, cameras, people))
-    alike = vectors @ vectors.T
     camera = np.unique([str(c) for c in cameras], return_inverse=True)[1]
     start = np.array([r.started_at.timestamp() for r in rows])
     end = np.array([r.ended_at.timestamp() for r in rows])
@@ -59,12 +72,14 @@ def judge(rows) -> tuple[list[int], np.ndarray]:
     fixed = corrected[:, None] & corrected
     apart &= ~(fixed & (owner[:, None] == owner))
     never = fixed & (owner[:, None] != owner)
-    for i in range(n):
+    for i in range(len(rows)):
         if rows[i].not_person_id is not None:
             others = owner == str(rows[i].not_person_id)
             never[i, others] = never[others, i] = True
     together = [r.person_id if r.corrected else None for r in rows]
-    return groups(alike, apart, together, never=never), alike
+    vectors = np.stack([unpack(r.vector) for r in rows])
+    settled = start < utcnow().timestamp() - SETTLED
+    return second_look(vectors, cameras, people, settled, apart, together, never)
 
 
 def review(db: Session, site_id: uuid.UUID) -> int:
@@ -88,47 +103,56 @@ def review(db: Session, site_id: uuid.UUID) -> int:
         return 0
     found, alike = judge(rows)
 
-    site = lock_site(db, site_id)
     before = {r.id: (r.person_id, r.corrected, r.not_person_id) for r in rows}
-    if not site.reid_enabled or _decided(db, site_id, before.keys()) != before:
+    for _ in range(TRIES):
+        site = lock_site(db, site_id)
+        now = _decided(db, list(before))
+        if now is not None:
+            break
+        db.rollback()
+        time.sleep(0.2)
+    if now != before or not site.reid_enabled:
         db.rollback()
         return 0
-    members: dict[int, list[int]] = {}
-    for i, group in enumerate(found):
-        members.setdefault(group, []).append(i)
     known = select(Person.id, Person.number).where(Person.site_id == site_id)
     numbers = {r.id: r.number for r in db.execute(known)}
-    # Each group keeps the number that most of it had. An operator's word counts most.
-    claims = []
-    for group, inside in members.items():
-        for person_id, count in Counter(rows[i].person_id for i in inside).items():
-            word = any(rows[i].corrected for i in inside if rows[i].person_id == person_id)
-            claims.append((not word, -count, numbers[person_id], group, person_id))
-    owner: dict[int, uuid.UUID] = {}
-    for *_, group, person_id in sorted(claims, key=lambda c: c[:4]):
-        if group not in owner and person_id not in owner.values():
-            owner[group] = person_id
-    moved = 0
-    for group, inside in members.items():
-        if group not in owner:
-            owner[group] = new_person(db, site).id
-        for i in inside:
-            if rows[i].person_id == owner[group]:
-                continue
-            sighting = db.get(Sighting, rows[i].id)
-            sighting.person_id = owner[group]
-            others = [float(alike[i, j]) for j in inside if j != i]
-            sighting.match_score = agreement(others) if others else None
-            if sighting.suggested_person_id == owner[group] or others:
-                sighting.suggested_person_id = sighting.suggested_score = None
-            moved += 1
-    db.flush()
-    db.expire_all()
-    for person_id in {r.person_id for r in rows} - set(owner.values()):
-        # Older sightings, or one that came meanwhile, may still belong to it.
-        if db.scalar(select(Sighting.id).where(Sighting.person_id == person_id).limit(1)) is None:
-            db.delete(db.get(Person, person_id))
+    sure = {r.person_id for r in rows if r.corrected}
+    owner = keep_numbers(found, [r.person_id for r in rows], numbers, sure)
+    groups = np.array(found)
+    changes = []
+    for i, row in enumerate(rows):
+        if found[i] not in owner:
+            owner[found[i]] = new_person(db, site).id
+        if row.person_id != owner[found[i]]:
+            inside = groups == groups[i]
+            inside[i] = False
+            score = agreement(alike[i, inside].tolist()) if inside.any() else None
+            changes.append({"id": row.id, "person_id": owner[found[i]], "match_score": score})
+    if changes:
+        db.execute(update(Sighting), changes)
+        db.execute(
+            update(Sighting)
+            .where(
+                Sighting.id.in_([c["id"] for c in changes]),
+                or_(
+                    Sighting.match_score.is_not(None),
+                    Sighting.suggested_person_id == Sighting.person_id,
+                ),
+            )
+            .values(suggested_person_id=None, suggested_score=None)
+            .execution_options(synchronize_session=False)
+        )
+        # Older sightings, or one that came meanwhile, may still belong to a person.
+        left = {r.person_id for r in rows} - set(owner.values())
+        used = select(Sighting.id).where(Sighting.person_id == Person.id).exists()
+        db.execute(
+            delete(Person)
+            .where(Person.id.in_(left), ~used)
+            .execution_options(synchronize_session=False)
+        )
     db.commit()
+    db.expire_all()
+    moved = len(changes)
     if moved:
         log.info("people reviewed", extra={"sightings": len(rows), "moved": moved})
     return moved

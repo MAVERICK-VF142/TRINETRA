@@ -188,9 +188,30 @@ def report(folder: Path, detector_name: str) -> None:
     replay(tracks)
 
 
+def look_again(tracks: list[tuple], vector: np.ndarray, times: int = 10) -> list[int]:
+    """The second look as the product does it: again and again, while people keep coming."""
+    from godseye.people.matching import keep_numbers, second_look
+
+    begin, end = np.array([t[5] for t in tracks]), np.array([t[6] for t in tracks])
+    camera = np.array([t[0] for t in tracks])
+    apart = (camera[:, None] == camera) & (begin[:, None] < end) & (begin < end[:, None])
+    np.fill_diagonal(apart, False)
+    given: list[int] = []
+    for n in np.linspace(0, len(tracks), times + 1).astype(int)[1:]:
+        settled = np.arange(n) < len(given)
+        fresh = max(given, default=0) + 1
+        before = given + list(range(fresh, fresh + n - len(given)))
+        found, _ = second_look(vector[:n], list(camera[:n]), before, settled, apart[:n, :n])
+        owner = keep_numbers(found, before, {p: p for p in before})
+        for group in found:
+            owner.setdefault(group, max([*before, *owner.values()]) + 1)
+        given = [owner[group] for group in found]
+    return given
+
+
 def replay(tracks: list[tuple]) -> None:
     """Hand the tracks in the order they began to the product's own matching rule."""
-    from godseye.people.matching import agreement, camera_looks, groups, without_look
+    from godseye.people.matching import agreement, camera_looks, without_look
 
     tracks = sorted(tracks, key=lambda t: t[5])
     person = np.array([t[1] for t in tracks])
@@ -216,13 +237,7 @@ def replay(tracks: list[tuple]) -> None:
             best = max(fits, key=fits.get, default=None)
             is_new = best is None or fits[best] < limit
             given.append(max(given, default=0) + 1 if is_new else best)
-        everyone = [t[0] for t in tracks]
-        rest = without_look(vector, everyone, camera_looks(vector, everyone, given))
-        camera = np.array(everyone)[:, None]
-        begin, end = np.array([t[5] for t in tracks]), np.array([t[6] for t in tracks])
-        apart = (camera == camera.T) & (begin[:, None] <= end) & (begin <= end[:, None])
-        np.fill_diagonal(apart, False)
-        second = groups(rest @ rest.T, apart, [None] * len(tracks))
+        second = look_again(tracks, vector)
         for name, result in ((f"limit {limit:.2f}", given), ("  second look", second)):
             numbers = np.array(result)
             joined = (numbers[:, None] == numbers[None]) & pairs
