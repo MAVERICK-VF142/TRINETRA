@@ -75,6 +75,10 @@ Running live with four cameras and several people in each view, the GTX 1650 mac
 20 it aims for. **Four busy cameras are about its limit** with `yolox_s`. Quiet cameras cost less. It used about 0.5 GB of
 graphics memory and 1.5 GB of RAM.
 
+The database of that machine is on a hard disk, where waiting for one save takes about 46 ms. So the worker does not wait, except when
+a rule applies. With the same four cameras that raised it from 10 to 17 pictures a second. If the power fails, about the last second
+of sightings can be lost.
+
 ## Models and licences
 
 | Model | Published licence | Trained on |

@@ -189,10 +189,14 @@ class CameraAnalyser:
                 boxes_of[state.sighting_id] = track.box
             for track in ended:
                 self._finish(db, kind, track)
-        self._check_rules(db, frame, subjects, boxes_of)
+        raised = self._check_rules(db, frame, subjects, boxes_of)
         row = {"at": _when(frame.at), "boxes": live}
         statement = insert(LiveBoxes).values(camera_id=self.camera_id, **row)
         db.execute(statement.on_conflict_do_update(index_elements=["camera_id"], set_=row))
+        if not raised:
+            # Waiting for a hard disk after every picture halves how many can be examined. If the
+            # power fails, the last second of sightings may be lost. Alerts do wait for the disk.
+            db.execute(text("SET LOCAL synchronous_commit = off"))
         db.commit()
 
     def _check_rules(
@@ -201,7 +205,8 @@ class CameraAnalyser:
         frame: Frame,
         subjects: list[Subject],
         boxes: dict[uuid.UUID, np.ndarray],
-    ) -> None:
+    ) -> bool:
+        """Whether any rule applied just now."""
         fired, ongoing = self.engine.update(subjects, frame.at)
         for hit in fired:
             ids = [s.sighting_id for s in hit.subjects]
@@ -218,6 +223,7 @@ class CameraAnalyser:
             if frame.at - self.noted.get(rule_id, 0) >= ONGOING_GAP:
                 alerts.still_applies(db, rule_id, _when(frame.at))
                 self.noted[rule_id] = frame.at
+        return bool(fired)
 
     def close(self, db: Session) -> None:
         for kind, tracker in self.trackers.items():

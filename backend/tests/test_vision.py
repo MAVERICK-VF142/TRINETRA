@@ -166,3 +166,34 @@ def test_a_picture_that_could_not_be_stored_is_not_forgotten(world, monkeypatch)
     for i in range(4, 9):
         look(i)
     assert db.query(Alert).one().times == 1
+
+
+def test_only_alerts_wait_for_the_disk(world, monkeypatch):
+    from sqlalchemy import text
+
+    from godseye.alerts.engine import RuleSpec
+    from godseye.alerts.models import Rule
+    from godseye.cameras.models import Camera
+
+    db = world.db
+    camera = Camera(site=world.site, name="Gate", source_type="file", source_ref="a.mp4")
+    rule = Rule(camera=camera, name="Gate", kind="enter", severity="low", days=list(range(7)))
+    db.add_all([camera, rule])
+    db.commit()
+    analyser = CameraAnalyser(
+        camera.id, False, lambda image, kinds: {"person": rows(row(100))}, None
+    )
+    analyser.set_rules([RuleSpec.of(rule, "UTC")])
+    start, commit, waited, alerts = time.time(), db.commit, [], []
+
+    def watched():
+        waited.append(db.scalar(text("SHOW synchronous_commit")) == "on")
+        alerts.append(db.query(Alert).count())
+        commit()
+
+    monkeypatch.setattr(db, "commit", watched)
+    for i in range(6):
+        analyser.process(db, Frame(np.zeros((240, 320, 3), np.uint8), start + i / 5))
+    first = alerts.index(1)
+    assert waited == [i == first for i in range(6)]
+    assert db.scalar(text("SHOW synchronous_commit")) == "on"  # not for the whole connection
