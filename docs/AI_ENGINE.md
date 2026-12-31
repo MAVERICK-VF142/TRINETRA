@@ -21,7 +21,7 @@ Likeness is the average of the three most similar earlier sightings. Two people 
 Once a minute the **second look** judges all sightings of a site together, up to the latest 2,000. It joins the two groups of sightings that are most
 alike on average, again and again, down to a likeness of 0.70. So two numbers can become one, and one number can become two. Two groups are not
 joined if more than a fifth of the smaller one was in a picture together with the other. A single time does not count, because the tracker sometimes outlines
-one person twice. What an operator decided is never changed. It runs in the recorder process, away from the live video.
+one person twice. What an operator decided is never changed. Sightings that already share a number count as 0.05 more alike, so that numbers stay steady. It runs in the recorder process, away from the live video.
 
 Nobody is compared between sites. When the machine is too slow, it skips pictures instead of falling behind, and live video is not affected.
 
@@ -88,10 +88,10 @@ Measured on two sets of labelled footage that the model was not trained on:
 |---|---|---|
 | Labelled people that were found | 85% | 67% |
 | Pairs joined under one number that really are the same person, first look | 83% | 82% |
-| The same after the second look | **91%** | **91%** |
-| Pairs that belong together and were joined, first look | 43% | 57% |
-| The same after the second look | 43% | 59% |
-| Numbers given after the second look | 24 for 8 people | 237 for 184 people |
+| The same after the second look | **91%** | **89%** |
+| Pairs that belong together and were joined, first look | 44% | 57% |
+| The same after the second look | **56%** | **62%** |
+| Numbers given after the second look | 20 for 8 people | 233 for 184 people |
 
 **So after the second look about one join in ten is wrong, and one person often still gets more than one number.** Before it, for up to a minute,
 it is about one in five. Treat a match as a lead to check, never as proof.
@@ -107,8 +107,8 @@ same, and fewer sightings were joined than before: 44% in place of 56%.
 ### With many sightings
 
 The sets above are short. The demo server plays the Terrace videos over and over, which gave 2,000 sightings of 8 people in half an hour. For 778 of them the labels
-could be carried over. There the second look was right in 86% of its joins and found 67% of what belongs together, in 53 numbers. A first version that let a single
-clash keep two groups apart found only 26%. The same videos repeat, so real days will be harder.
+could be carried over. Replayed minute by minute, the second look was right in 86% of its joins and found 68% of what belongs together, in 49 numbers. A first version that let a single
+clash keep two groups apart found only 26%. Usually about 40 of the 1,500 sightings in the replay changed their number in a minute. The same videos repeat, so real days will be harder.
 
 ### Other models that were tried
 
