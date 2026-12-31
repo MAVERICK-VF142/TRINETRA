@@ -68,6 +68,30 @@ def test_unclear_match_is_only_suggested(site):
     assert service.SUGGEST <= sighting.suggested_score < service.MATCH
 
 
+def test_the_look_of_a_camera_is_taken_away(site):
+    """One camera with a strong colour of its own, which everybody on it seems to share."""
+
+    def tinted(seed):
+        mixed = look(seed) + 1.2 * look(999)
+        return mixed / np.linalg.norm(mixed)
+
+    for i in range(20):
+        see(site, site.gate, look(i), 100 - i)
+        _, person = see(site, site.yard, tinted(100 + i), 50 - i)
+    assert person.number == 40  # nobody was taken for another because of the tint
+    again, same = see(site, site.yard, tinted(5), 1)
+    assert same.number == 11 and again.match_score > service.MATCH
+
+
+def test_somebody_who_is_always_there_is_not_taken_for_the_look_of_a_camera(site):
+    _, owner = see(site, site.gate, look(1), 60)
+    for i in range(10):
+        _, person = see(site, site.gate, look(1, 0.3, other=i), 50 - i)
+        assert person.id == owner.id
+    _, person = see(site, site.yard, look(1, 0.3), 5)
+    assert person.id == owner.id
+
+
 def test_two_people_in_one_picture_are_never_the_same(site):
     _, first = see(site, site.gate, look(1), 5)
     _, twin = see(site, site.gate, look(1), 5)

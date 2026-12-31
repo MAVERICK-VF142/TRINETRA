@@ -10,12 +10,9 @@ from sqlalchemy.orm import Session
 
 from godseye.cameras.models import Camera
 from godseye.core.db import utcnow
+from godseye.people.matching import MATCH, SUGGEST, agreement, camera_looks, without_look
 from godseye.people.models import Person, Sighting
 from godseye.sites.models import Site
-
-# Measured with scripts/evaluate_reid.py; see docs/AI_ENGINE.md.
-MATCH = 0.55
-SUGGEST = 0.45
 
 ANONYMOUS_KEPT = timedelta(days=90)
 
@@ -26,12 +23,6 @@ def pack(vector: np.ndarray) -> bytes:
 
 def unpack(data: bytes) -> np.ndarray:
     return np.frombuffer(data, "<f2").astype(np.float32)
-
-
-def agreement(scores: list[float]) -> float:
-    """How well a new sighting fits a person, from its likeness to each earlier sighting.
-    Uses the best three, so that one bad picture cannot decide alone."""
-    return float(np.mean(sorted(scores)[-3:]))
 
 
 def lock_site(db: Session, site_id: uuid.UUID) -> Site:
@@ -49,23 +40,32 @@ def new_person(db: Session, site: Site) -> Person:
 
 
 def rank(
-    db: Session, site_id: uuid.UUID, vector: np.ndarray, leave_out: uuid.UUID | None = None
+    db: Session,
+    site_id: uuid.UUID,
+    views: list[tuple[uuid.UUID, np.ndarray]],
+    leave_out: uuid.UUID | None = None,
 ) -> list[tuple[uuid.UUID, float]]:
-    """People at the site, most similar first, with their scores."""
+    """People at the site, most similar first, with their scores. ``views`` holds the cameras
+    and vectors of the one to compare with."""
     # Reads every vector still kept at the site. With 16-bit vectors that is 1.5 MB per 1,000
     # sightings; move to pgvector when a site keeps many tens of thousands.
     rows = db.execute(
-        select(Sighting.person_id, Sighting.vector)
+        select(Sighting.person_id, Sighting.camera_id, Sighting.vector)
         .join(Person, Person.id == Sighting.person_id)
         .where(Person.site_id == site_id, Sighting.vector.is_not(None))
     ).all()
-    rows = [r for r in rows if r.person_id != leave_out]
     if not rows:
         return []
-    alike = np.stack([unpack(r.vector) for r in rows]) @ vector
+    cameras = [r.camera_id for r in rows]
+    known = np.stack([unpack(r.vector) for r in rows])
+    looks = camera_looks(known, cameras, [r.person_id for r in rows])
+    known = without_look(known, cameras, looks)
+    wanted = without_look(np.stack([v for _, v in views]), [c for c, _ in views], looks).mean(0)
+    alike = known @ (wanted / max(float(np.linalg.norm(wanted)), 1e-12))
     by_person: dict[uuid.UUID, list[float]] = defaultdict(list)
     for row, score in zip(rows, alike, strict=True):
-        by_person[row.person_id].append(float(score))
+        if row.person_id != leave_out:
+            by_person[row.person_id].append(float(score))
     scores = {p: agreement(s) for p, s in by_person.items()}
     return sorted(scores.items(), key=lambda item: -item[1])
 
@@ -90,7 +90,8 @@ def identify(db: Session, sighting: Sighting, vector: np.ndarray) -> Person:
     site_id = db.scalar(select(Camera.site_id).where(Camera.id == sighting.camera_id))
     site = lock_site(db, site_id)
     ruled_out = _elsewhere_in_view(db, sighting)
-    best = next(((p, s) for p, s in rank(db, site_id, vector) if p not in ruled_out), None)
+    ranked = rank(db, site_id, [(sighting.camera_id, vector)])
+    best = next(((p, s) for p, s in ranked if p not in ruled_out), None)
     sighting.vector = pack(vector)
     if best and best[1] >= MATCH:
         person = db.get(Person, best[0])
@@ -172,13 +173,14 @@ def split(db: Session, sighting: Sighting) -> Person | None:
 
 def similar(db: Session, person: Person) -> list[tuple[uuid.UUID, float]]:
     """Those who look most like this person, whatever the score."""
-    vectors = db.scalars(
-        select(Sighting.vector).where(Sighting.person_id == person.id, Sighting.vector.is_not(None))
+    views = db.execute(
+        select(Sighting.camera_id, Sighting.vector).where(
+            Sighting.person_id == person.id, Sighting.vector.is_not(None)
+        )
     ).all()
-    if not vectors:
+    if not views:
         return []
-    mean = sum(unpack(v) for v in vectors)
-    return rank(db, person.site_id, mean / (mean @ mean) ** 0.5, person.id)[:12]
+    return rank(db, person.site_id, [(c, unpack(v)) for c, v in views], person.id)[:12]
 
 
 def erase(db: Session, person: Person) -> None:

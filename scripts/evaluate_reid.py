@@ -190,7 +190,7 @@ def report(folder: Path, detector_name: str) -> None:
 
 def replay(tracks: list[tuple]) -> None:
     """Hand the tracks in the order they began to the product's own matching rule."""
-    from godseye.people.service import agreement
+    from godseye.people.matching import agreement, camera_looks, without_look
 
     tracks = sorted(tracks, key=lambda t: t[5])
     person = np.array([t[1] for t in tracks])
@@ -202,8 +202,13 @@ def replay(tracks: list[tuple]) -> None:
         given: list[int] = []
         for track in tracks:
             scores, ruled_out = {}, set()
+            # Only what is known at this moment, as in the product.
+            cameras, known = [t[0] for t in tracks[: len(given)]], vector[: len(given)]
+            looks = camera_looks(known, cameras, given) if given else {}
+            [wanted] = without_look(track[7][None], [track[0]], looks)
+            alike = without_look(known, cameras, looks) @ wanted
             for j, number in enumerate(given):
-                scores.setdefault(number, []).append(float(track[7] @ vector[j]))
+                scores.setdefault(number, []).append(float(alike[j]))
                 earlier = tracks[j]
                 if earlier[0] == track[0] and earlier[6] > track[5]:
                     ruled_out.add(number)  # both in the same picture

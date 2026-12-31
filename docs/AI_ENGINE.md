@@ -13,9 +13,9 @@ One process, `godseye vision`, handles every camera with finding people or vehic
 
 | Likeness to an earlier person | What happens |
 |---|---|
-| 0.55 or more | Same person, same number |
-| 0.45 to 0.55 | New number, with a suggestion for an operator |
-| Below 0.45 | New number |
+| 0.65 or more | Same person, same number |
+| 0.55 to 0.65 | New number, with a suggestion for an operator |
+| Below 0.55 | New number |
 
 Likeness is the average of the three most similar earlier sightings. Two people in the same picture never get the same number.
 Nobody is compared between sites. When the machine is too slow, it skips pictures instead of falling behind, and live video is not affected.
@@ -39,27 +39,42 @@ If someone is lost from view and found again, their time in an area starts over.
 
 ## Accuracy
 
-Measured on the "terrace" sequence from [EPFL](https://www.epfl.ch/labs/cvlab/data/data-pom-index-php/): four cameras,
-about 90 seconds, 8 labelled people. It is a hard case for matching by looks, because most of them wear dark jackets and jeans.
+Measured on two sets of labelled footage that the model was not trained on:
 
-| Question | Result |
-|---|---|
-| Labelled people that were found | 85% |
-| Tracks that stay on one person | 95% |
-| The most similar track on another camera is the right person | 85% |
-| Pairs of sightings joined under one number that really are the same person | 82% |
-| Pairs that belong together and were joined | 56% |
-| Numbers given to the 8 people | 18 |
+- **Terrace**, from [EPFL](https://www.epfl.ch/labs/cvlab/data/data-pom-index-php/): four cameras, about 90 seconds, 8 labelled people, most of them in
+  dark jackets and jeans.
+- **[WILDTRACK](https://www.epfl.ch/labs/cvlab/data/data-wildtrack/)**, also from EPFL: seven cameras on a crowded square, 184 people in the part that was used.
+
+| Question | Terrace | WILDTRACK |
+|---|---|---|
+| Labelled people that were found | 85% | 67% |
+| Pairs of sightings joined under one number that really are the same person | 83% | 82% |
+| Pairs that belong together and were joined | 44% | 57% |
+| Numbers given | 21 for 8 people | 219 for 184 people |
 
 **So about one join in five is wrong, and one person often gets more than one number.** Treat a match as a lead to check, never as proof.
+When two people look alike but not enough, TRINETRA only suggests that they may be the same.
+
+### The look of a camera
+
+Light, colours and angle make everybody on one camera look a little alike. TRINETRA takes away how the average person on a camera
+differs from the average person at the site. It learns this from the sightings it keeps, and does little until a camera has seen many different people.
+Together with a stricter limit (0.65 in place of 0.55), this raised the share of right joins on WILDTRACK from 28% to 82%. On Terrace it stayed the
+same, and fewer sightings were joined than before: 44% in place of 56%.
+
+A smaller model, OSNet-AIN, was tried as well. On Terrace the closest match was right in about half to two thirds of cases, against 85% for the
+present model, so it was not used.
 
 Limits of this measurement:
 
-- It is one short sequence, and the matching limit was chosen on the same footage. Expect different results elsewhere.
-- Nobody has tested it at night, in rain, from high ceilings or with real installed cameras.
+- The limit and the strength of the correction were chosen on this same footage. Expect somewhat worse results elsewhere.
+- For WILDTRACK, one picture every two seconds was used, and tracks came from the labels. The tracker itself was only measured on Terrace, where 95% of
+  each track stays on one person.
+- Both are in daylight. Nobody has tested it at night, in rain, from high ceilings or with real installed cameras.
 - A change of clothes starts a new number. People in uniforms will be mixed up.
 
-To repeat it, see `scripts/evaluate_reid.py`. EPFL allows research use of the footage only, so it is not in this repository.
+To repeat it, see `scripts/evaluate_reid.py`. It covers Terrace only. EPFL allows research use of that footage only, and states no
+terms for WILDTRACK, so neither is in this repository.
 
 ## Speed
 
