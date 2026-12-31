@@ -40,9 +40,14 @@ Measured on 36 plates that people could read, in pictures from Wikimedia Commons
 | Reader as published | 17 | 10 | 9 |
 | With a 4% margin around the plate and the check above | 21 | 1 | 14 |
 
+**On new pictures the change did not help.** On 16 other plates, from India, Bhutan and elsewhere, that were not used for choosing anything, the published reader had
+10 right, 1 wrong and 5 without an answer, and the changed one 10, 2 and 4. So most of the gain above comes from having chosen on the same pictures.
+Both wrong readings confused the first letter and scored over 0.9: a high score does not mean that a plate is right.
+
 Limits of this measurement:
 
-- **It is small, and the margin and the check were chosen on these same pictures.** Expect worse results elsewhere.
+- **It is small.** Expect worse results elsewhere.
+- Plates in other scripts are not understood. One of five Bengali plates was read as if it were Latin.
 - Many are close, sharp photos. On three street videos, where few plates were large enough, most vehicles passed without a reading, and letters
   such as I and T were confused in one of them. Vans are often called trucks, and sometimes cars.
 - The reader gives at most 10 characters, so the few longer plates cannot be read. India is not among the regions that its authors list.
