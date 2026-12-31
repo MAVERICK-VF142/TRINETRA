@@ -1,5 +1,6 @@
 import time
 import uuid
+from unittest import mock
 
 import numpy as np
 import pytest
@@ -9,6 +10,7 @@ pytest.importorskip("cv2", reason="needs the 'vision' extra")
 from test_media import rig, until  # noqa: E402, F401
 
 from godseye.alerts.models import Alert  # noqa: E402
+from godseye.cameras.models import Camera  # noqa: E402
 from godseye.people.models import LiveBoxes, Person, Sighting  # noqa: E402
 from godseye.streams.models import ServiceHeartbeat  # noqa: E402
 from godseye.vision.tracker import Tracker  # noqa: E402
@@ -138,7 +140,6 @@ def test_a_picture_that_could_not_be_stored_is_not_forgotten(world, monkeypatch)
     from godseye.alerts import service
     from godseye.alerts.engine import RuleSpec
     from godseye.alerts.models import Rule
-    from godseye.cameras.models import Camera
 
     db = world.db
     camera = Camera(site=world.site, name="Gate", source_type="file", source_ref="a.mp4")
@@ -173,7 +174,6 @@ def test_only_alerts_wait_for_the_disk(world, monkeypatch):
 
     from godseye.alerts.engine import RuleSpec
     from godseye.alerts.models import Rule
-    from godseye.cameras.models import Camera
 
     db = world.db
     camera = Camera(site=world.site, name="Gate", source_type="file", source_ref="a.mp4")
@@ -197,3 +197,29 @@ def test_only_alerts_wait_for_the_disk(world, monkeypatch):
     first = alerts.index(1)
     assert waited == [i == first for i in range(6)]
     assert db.scalar(text("SHOW synchronous_commit")) == "on"  # not for the whole connection
+
+
+def test_a_covered_camera_raises_an_alert_without_any_detection(world):
+    """The camera looks for nobody, so the detector must not even be asked."""
+    from test_scene import view
+
+    from godseye.alerts.models import Alert, Rule
+
+    camera = Camera(site=world.site, name="Gate", source_type="file", source_ref="a.mp4")
+    rule = Rule(camera=camera, name="Hands off", kind="tamper", severity="high", seconds=10)
+    rule.days, rule.people = list(range(7)), False
+    world.db.add_all([camera, rule])
+    world.db.commit()
+    worker = Worker(None, None)
+    with mock.patch("godseye.vision.worker.Reader"):
+        worker._refresh(world.db)
+    [(_, analyser)] = worker.cameras.values()
+    assert analyser.kinds == ()
+
+    start = time.time() - 100
+    for i in range(80):
+        image = view(1000 + i)
+        analyser.process(world.db, Frame(image if i < 40 else image // 20, start + i))
+    [alert] = world.db.query(Alert).all()
+    assert (alert.kind, alert.times) == ("tamper", 1)
+    assert "covered" in alert.detail and alert.picture

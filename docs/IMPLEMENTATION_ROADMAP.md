@@ -23,7 +23,7 @@ Each phase ends with working, tested software. A phase is done when its exit che
 
 ### Left out of Phase 6
 
-- **Blocked cameras, scene changes and unusual movement** have no rules yet. A camera that gives no picture does.
+- **Unusual movement** has no rule. Rules for a camera that is covered, moved or gives no picture exist.
 - **Vehicles** are found, but accuracy on vehicles has not been measured, and they get no number between cameras.
 - **Email** was tested with a stand-in mail server, not a real one. There are no text messages or phone notifications.
 - **The site map** is a drawing that you upload. Map images from an outside service would tell it where the sites are.

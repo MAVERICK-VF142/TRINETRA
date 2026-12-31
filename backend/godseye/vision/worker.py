@@ -35,6 +35,7 @@ from godseye.sites.models import Site
 from godseye.streams import tokens
 from godseye.streams.models import ServiceHeartbeat
 from godseye.vision.models import AppearanceModel, Detector
+from godseye.vision.scene import Scene
 from godseye.vision.tracker import Track, Tracker, overlap
 
 log = logging.getLogger(__name__)
@@ -44,6 +45,10 @@ LOCK_ID = 0x60D5E4F
 REFRESH = 3.0  # seconds between checks for changed settings
 VIEWS_WANTED, VIEWS_NEEDED = 10, 4
 ONGOING_GAP = 5.0  # seconds between notes that an alert's cause still lasts
+TAMPERED = {
+    "covered": "The picture lost its detail. The camera may be covered or out of focus.",
+    "moved": "The picture shows another view than usual. The camera may have been moved.",
+}
 VIEW_GAP = 0.4  # seconds between looks at the same person, so that the looks differ
 
 
@@ -146,6 +151,7 @@ class CameraAnalyser:
         self.camera_id, self.reid = camera_id, reid
         self.detect, self.describe, self.kinds = detect, describe, tuple(kinds)
         self.rules: list[RuleSpec] = []
+        self.scene = Scene()
         self._start_over()
 
     def _start_over(self) -> None:
@@ -171,7 +177,7 @@ class CameraAnalyser:
 
     def _process(self, db: Session, frame: Frame) -> None:
         height, width = frame.image.shape[:2]
-        found = self.detect(frame.image, self.kinds)
+        found = self.detect(frame.image, self.kinds) if self.kinds else {}
         live, subjects, boxes_of = [], [], {}
         for kind, tracker in self.trackers.items():
             seen, ended = tracker.update(found[kind], frame.at)
@@ -209,7 +215,10 @@ class CameraAnalyser:
         boxes: dict[uuid.UUID, np.ndarray],
     ) -> bool:
         """Whether any rule applied just now."""
-        fired, ongoing = self.engine.update(subjects, frame.at)
+        spoiled = None
+        if any(r.kind == RuleKind.TAMPER for r in self.rules):
+            spoiled = self.scene.update(frame.image, frame.at)
+        fired, ongoing = self.engine.update(subjects, frame.at, bool(spoiled))
         for hit in fired:
             ids = [s.sighting_id for s in hit.subjects]
             alert = alerts.raise_alert(
@@ -218,6 +227,7 @@ class CameraAnalyser:
                 _when(frame.at),
                 ids,
                 lambda ids=ids: alert_picture(frame.image, [boxes[i] for i in ids]),
+                None if ids else TAMPERED.get(spoiled),
             )
             if alert:
                 log.info("rule applied", extra={"alert_id": str(alert.id), "times": alert.times})
@@ -343,6 +353,7 @@ class Worker:
 
     def _refresh(self, db: Session) -> None:
         s = get_settings()
+        guarded = select(Rule.camera_id).where(Rule.enabled, Rule.kind == RuleKind.TAMPER)
         wanted = {
             camera.id: (
                 camera.media_path,
@@ -356,7 +367,7 @@ class Worker:
                 .where(
                     Camera.enabled,
                     Camera.retired_at.is_(None),
-                    Camera.detect_people | Camera.detect_vehicles,
+                    Camera.detect_people | Camera.detect_vehicles | Camera.id.in_(guarded),
                     Camera.site_id.not_in(select(Gateway.site_id)),
                 )
             )

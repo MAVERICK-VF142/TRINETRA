@@ -117,8 +117,11 @@ class Engine:
         self._memory = {i: m for i, m in self._memory.items() if new.get(i) == self._rules[i]}
         self._rules = new
 
-    def update(self, subjects: list[Subject], at: float) -> tuple[list[Fired], set[uuid.UUID]]:
-        """Returns the rules that apply from this picture on, and those that still do."""
+    def update(
+        self, subjects: list[Subject], at: float, spoiled: bool = False
+    ) -> tuple[list[Fired], set[uuid.UUID]]:
+        """Returns the rules that apply from this picture on, and those that still do.
+        ``spoiled``: the camera is covered or moved."""
         fired, ongoing = [], set()
         for rule in self._rules.values():
             if not rule.active(at):
@@ -126,7 +129,10 @@ class Engine:
                 continue
             memory = self._memory.setdefault(rule.id, _Memory())
             watched = [s for s in subjects if rule.watches(s)]
-            if rule.kind == RuleKind.LINE:
+            who, hit = [], False
+            if rule.kind == RuleKind.TAMPER:
+                hit = self._stay(memory, None, spoiled, at, rule.seconds, LEFT_FOR)
+            elif rule.kind == RuleKind.LINE:
                 who = [s for s in watched if self._crossed(rule, memory, s, at)]
             elif rule.kind == RuleKind.CROWD:
                 there = [s for s in watched if inside(s.foot, rule.points)]
@@ -143,7 +149,7 @@ class Engine:
                         memory, s.sighting_id, inside(s.foot, rule.points), at, needed, LEFT_FOR
                     )
                 ]
-            if who:
+            if who or (hit and rule.kind == RuleKind.TAMPER):
                 fired.append(Fired(rule.id, tuple(who)))
             if any(v.fired and v.last == at for v in memory.visits.values()):
                 ongoing.add(rule.id)

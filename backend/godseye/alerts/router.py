@@ -64,7 +64,7 @@ class RuleIn(BaseModel):
     @model_validator(mode="after")
     def _fits_its_kind(self):
         kind = self.kind
-        if kind == RuleKind.CAMERA_DOWN:
+        if kind in (RuleKind.CAMERA_DOWN, RuleKind.TAMPER):
             self.points, self.people, self.vehicles = [], False, False
         elif not (self.people or self.vehicles):
             raise ValueError("choose people, vehicles or both")
@@ -73,7 +73,7 @@ class RuleIn(BaseModel):
                 raise ValueError("a line needs two different points")
         elif len(set(self.points)) in (1, 2):
             raise ValueError("an area needs at least three corners")
-        if kind in (RuleKind.LOITER, RuleKind.CAMERA_DOWN):
+        if kind in (RuleKind.LOITER, RuleKind.CAMERA_DOWN, RuleKind.TAMPER):
             if self.seconds is None or self.seconds < 5:
                 raise ValueError("give a time of at least 5 seconds")
         else:

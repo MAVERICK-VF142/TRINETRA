@@ -30,7 +30,7 @@ export default function Alerts() {
     <Page title="Alerts" actions={<Link className="button" href="/alerts/rules/">Alert rules</Link>}>
       <p>Software raised these because a rule applied. Look before you act: it can be wrong.</p>
       {rules.data?.length === 0 && <p className="problem">There are no alert rules, so nothing will appear here. <Link href="/alerts/rules/">Go to alert rules</Link></p>}
-      {watching && services.data && !worker?.alive && <p role="alert" className="problem">Rules about people and vehicles are not being checked: the program that looks for them is not running on the server.</p>}
+      {watching && services.data && !worker?.alive && <p role="alert" className="problem">Most rules are not being checked: the program that looks at the pictures is not running on the server.</p>}
       <div className="filters">
         <nav aria-label="Show">
           {STATES.map(([s, label]) => <Link key={s} href={link({ state: s })} aria-current={state === s || undefined}>{label}</Link>)}

@@ -76,6 +76,13 @@ Limits of this measurement:
 To repeat it, see `scripts/evaluate_reid.py`. It covers Terrace only. EPFL allows research use of that footage only, and states no
 terms for WILDTRACK, so neither is in this repository.
 
+## A covered or moved camera
+
+This needs no neural network. Once a second the outlines in the picture are compared with what the camera usually shows. The middle value of the
+last ten looks is used, so passers-by disappear. The limits were chosen on five cameras of WILDTRACK, in a crowd: ordinary views scored 0.46 or more,
+views turned by 3% or more of the picture 0.35 or less, and the limit is 0.37. Pictures that were covered or blurred by software lost at least 80% of their detail, and
+the limit is 70%. It has not been tried on real tampering. Switching off the lights at night can look like covering the camera.
+
 ## Speed
 
 Median time for one picture, or for one view of one person:

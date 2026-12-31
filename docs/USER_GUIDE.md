@@ -32,7 +32,7 @@ match alone.
 ## Alerts and incidents
 
 1. On a camera's page choose **Alert rules → Add rule**: someone in an area, crossing a line, staying too long, too many at once,
-   or the camera stops working. Mark the area on the picture, and set the hours. Rules about people need **Find people** turned on.
+   the camera stops working, or somebody covers or moves it. Mark the area on the picture, and set the hours. Rules about people need **Find people** turned on.
 2. New alerts are counted in the menu. Open one, choose **I am looking at it**, and close it when it is dealt with.
 3. **Make it an incident** if there is more to it. An incident collects alerts and notes in one place.
 4. To get alerts by email, first set up the mail server in `/etc/trinetra/settings.env`, then choose what to get on your account page.

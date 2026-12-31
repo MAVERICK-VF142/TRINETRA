@@ -108,7 +108,7 @@ export interface Detections {
   boxes: { box: [number, number, number, number]; sighting_id: string; kind: "person" | "vehicle"; person: PersonRef | null }[];
 }
 export type Severity = "low" | "medium" | "high";
-export type RuleKind = "enter" | "line" | "loiter" | "crowd" | "camera_down";
+export type RuleKind = "enter" | "line" | "loiter" | "crowd" | "camera_down" | "tamper";
 export type Point = [number, number];
 export interface Rule {
   id: string;

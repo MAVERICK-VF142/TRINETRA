@@ -9,7 +9,14 @@ import { Field, Form } from "./ui";
 const TIMES = {
   loiter: [[10, "10 seconds"], [30, "30 seconds"], [60, "1 minute"], [300, "5 minutes"], [900, "15 minutes"], [3600, "1 hour"]],
   camera_down: [[30, "30 seconds"], [60, "1 minute"], [300, "5 minutes"], [900, "15 minutes"], [3600, "1 hour"]],
+  tamper: [[10, "10 seconds"], [30, "30 seconds"], [60, "1 minute"], [300, "5 minutes"]],
 } as const;
+const SECONDS = {
+  loiter: { label: "Stays for", usual: 60 },
+  camera_down: { label: "No picture for", usual: 60 },
+  tamper: { label: "Lasts for", usual: 30, hint: "Works with every camera. Switching off the lights at night can look like covering it." },
+} as const;
+const timed = (kind: RuleKind): kind is keyof typeof SECONDS => kind in SECONDS;
 const QUIET = [[1, "1 minute"], [10, "10 minutes"], [30, "30 minutes"], [60, "1 hour"], [480, "8 hours"], [1440, "1 day"]] as const;
 
 /** Offers the usual values, and also the current one if it was set some other way. */
@@ -89,7 +96,7 @@ export function RuleForm({ camera, rule }: { camera: Camera; rule?: Rule }) {
   const [points, setPoints] = useState<Point[]>(rule?.points ?? []);
   const [direction, setDirection] = useState(rule?.direction ?? "any");
   const [always, setAlways] = useState(!rule?.starts);
-  const watching = kind !== "camera_down";
+  const watching = kind !== "camera_down" && kind !== "tamper";
   const line = kind === "line";
   return (
     <Form
@@ -133,9 +140,9 @@ export function RuleForm({ camera, rule }: { camera: Camera; rule?: Rule }) {
           </div>
         </fieldset>
       )}
-      {(kind === "loiter" || kind === "camera_down") && (
-        <Field key={kind} label={kind === "loiter" ? "Stays for" : "No picture for"}>
-          <select name="seconds" defaultValue={rule?.seconds ?? 60}>{options(TIMES[kind], rule?.kind === kind ? rule.seconds : null)}</select>
+      {timed(kind) && (
+        <Field key={kind} label={SECONDS[kind].label} hint={kind === "tamper" ? SECONDS.tamper.hint : undefined}>
+          <select name="seconds" defaultValue={rule?.kind === kind && rule.seconds ? rule.seconds : SECONDS[kind].usual}>{options(TIMES[kind], rule?.kind === kind ? rule.seconds : null)}</select>
         </Field>
       )}
       {kind === "crowd" && <Field label="How many are too many"><input name="count" type="number" min={2} max={100} required defaultValue={rule?.count ?? 5} /></Field>}

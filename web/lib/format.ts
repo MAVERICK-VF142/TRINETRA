@@ -70,6 +70,7 @@ export const RULE_KIND: Record<RuleKind, string> = {
   loiter: "Someone stays too long",
   crowd: "Too many at once",
   camera_down: "The camera stops working",
+  tamper: "The camera is covered or moved",
 };
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const dayName = (day: number) => DAYS[day]!;
@@ -90,6 +91,7 @@ export function explain(r: Rule): string {
     loiter: `When ${who} stays ${where} for ${duration(r.seconds ?? 0)}`,
     crowd: `When ${r.count} or more ${many} are ${where}`,
     camera_down: `When there is no picture for ${duration(r.seconds ?? 0)}`,
+    tamper: `When the camera is covered or moved for ${duration(r.seconds ?? 0)}`,
   }[r.kind];
   const days = r.days.length === 7 ? "" : `, on ${r.days.map(dayName).join(", ")}`;
   const hours = r.starts && r.ends ? `, from ${r.starts.slice(0, 5)} to ${r.ends.slice(0, 5)}` : "";

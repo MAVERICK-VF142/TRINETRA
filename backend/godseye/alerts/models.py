@@ -17,6 +17,7 @@ class RuleKind(StrEnum):
     LOITER = "loiter"  # someone stays in an area
     CROWD = "crowd"  # many are in an area at once
     CAMERA_DOWN = "camera_down"  # the camera gives no picture
+    TAMPER = "tamper"  # the camera is covered, or shows another view than usual
 
 
 class Severity(StrEnum):
