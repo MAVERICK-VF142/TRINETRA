@@ -122,6 +122,7 @@ def forget_site(db: Session, site_id: uuid.UUID) -> None:
             suggested_score=None,
             match_score=None,
             corrected=False,
+            not_person_id=None,
             vector=None,
             picture=None,
         )
@@ -147,8 +148,11 @@ def forget_expired(db: Session, now: datetime | None = None) -> None:
 def merge(db: Session, person: Person, target: Person) -> None:
     """These two are the same: every sighting goes to ``target``."""
     lock_site(db, target.site_id)
-    for sighting in db.scalars(select(Sighting).where(Sighting.person_id == person.id)):
+    both = Sighting.person_id.in_([person.id, target.id])
+    for sighting in db.scalars(select(Sighting).where(both)):
         sighting.person_id, sighting.corrected = target.id, True
+        if sighting.not_person_id in (person.id, target.id):
+            sighting.not_person_id = None  # the operator thinks better of it
         sighting.suggested_person_id = sighting.suggested_score = None
     db.flush()
     db.expire(person)
@@ -166,6 +170,7 @@ def split(db: Session, sighting: Sighting) -> Person | None:
     if sighting.person_id is None or db.scalar(others.limit(1)) is None:
         return None
     person = new_person(db, site)
+    sighting.not_person_id = sighting.person_id
     sighting.person_id, sighting.corrected, sighting.match_score = person.id, True, None
     db.flush()
     return person

@@ -18,6 +18,10 @@ One process, `godseye vision`, handles every camera with finding people or vehic
 | Below 0.55 | New number |
 
 Likeness is the average of the three most similar earlier sightings. Two people in the same picture never get the same number.
+Once a minute the **second look** judges all sightings of a site together, up to the latest 2,000. It joins the two groups of sightings that are most
+alike on average, again and again, down to a likeness of 0.70. So two numbers can become one, and one number can become two. People who were in
+one picture together are never joined, and what an operator decided is never changed. It runs in the recorder process, away from the live video.
+
 Nobody is compared between sites. When the machine is too slow, it skips pictures instead of falling behind, and live video is not affected.
 
 ## Number plates
@@ -82,11 +86,14 @@ Measured on two sets of labelled footage that the model was not trained on:
 | Question | Terrace | WILDTRACK |
 |---|---|---|
 | Labelled people that were found | 85% | 67% |
-| Pairs of sightings joined under one number that really are the same person | 83% | 82% |
-| Pairs that belong together and were joined | 44% | 57% |
-| Numbers given | 21 for 8 people | 219 for 184 people |
+| Pairs joined under one number that really are the same person, first look | 83% | 82% |
+| The same after the second look | **91%** | **91%** |
+| Pairs that belong together and were joined, first look | 43% | 57% |
+| The same after the second look | 36% | 59% |
+| Numbers given after the second look | 25 for 8 people | 237 for 184 people |
 
-**So about one join in five is wrong, and one person often gets more than one number.** Treat a match as a lead to check, never as proof.
+**So after the second look about one join in ten is wrong, and one person often still gets more than one number.** Before it, for up to a minute,
+it is about one in five. Treat a match as a lead to check, never as proof.
 When two people look alike but not enough, TRINETRA only suggests that they may be the same.
 
 ### The look of a camera
@@ -96,12 +103,22 @@ differs from the average person at the site. It learns this from the sightings i
 Together with a stricter limit (0.65 in place of 0.55), this raised the share of right joins on WILDTRACK from 28% to 82%. On Terrace it stayed the
 same, and fewer sightings were joined than before: 44% in place of 56%.
 
-A smaller model, OSNet-AIN, was tried as well. On Terrace the closest match was right in about half to two thirds of cases, against 85% for the
-present model, so it was not used.
+### Other models that were tried
+
+How often the closest match on another camera is the right person:
+
+| Model | Terrace | WILDTRACK | Licence and training data |
+|---|---|---|---|
+| Youtu ReID (used) | 85% | 70% | See [below](#models-and-licences) |
+| [ViT-Tiny](https://huggingface.co/obendidi/reid-vit-tiny-ONNX) | 86% | 59% | Apache-2.0; its author states that all training data allows commercial use |
+| [CLIP-ReID](https://github.com/Syliz517/CLIP-ReID), trained on Market-1501 | 88% | 60% | MIT; five times slower |
+| OSNet-AIN | about 50% to 65% | not finished | |
+
+None was better on both, and using two at once did not help. ViT-Tiny is the one to look at if the licence of the present model becomes a problem.
 
 Limits of this measurement:
 
-- The limit and the strength of the correction were chosen on this same footage. Expect somewhat worse results elsewhere.
+- The limits and the strength of the correction were chosen on this same footage. Expect somewhat worse results elsewhere.
 - For WILDTRACK, one picture every two seconds was used, and tracks came from the labels. The tracker itself was only measured on Terrace, where 95% of
   each track stays on one person.
 - Both are in daylight. Nobody has tested it at night, in rain, from high ceilings or with real installed cameras.

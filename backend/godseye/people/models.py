@@ -56,6 +56,10 @@ class Sighting(IdMixin, Base):
     suggested_score: Mapped[float | None]
     # An operator decided whose sighting this is.
     corrected: Mapped[bool] = mapped_column(default=False)
+    # An operator said that this is not that person.
+    not_person_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("persons.id", ondelete="SET NULL")
+    )
     # Appearance as 16-bit floats, and a small JPEG. Both only with re-identification on.
     vector: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
     picture: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))

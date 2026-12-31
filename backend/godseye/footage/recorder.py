@@ -23,6 +23,7 @@ from godseye.core.config import get_settings
 from godseye.core.db import new_session, utcnow
 from godseye.footage import fetch, files
 from godseye.footage.models import Export, ExportState, Footage, Gone
+from godseye.people.review import Reviewer
 from godseye.sites.models import Site
 from godseye.streams.models import ServiceHeartbeat
 
@@ -309,7 +310,7 @@ def run() -> None:
     app_logging.configure(get_settings().log_level)
 
     def begin():
-        recorder = Recorder()
+        recorder, reviewer = Recorder(), Reviewer()
 
         def work() -> None:
             nonlocal recorder
@@ -319,6 +320,13 @@ def run() -> None:
             except Exception:
                 log.exception("recorder pass failed")
                 recorder = Recorder()  # what it remembered may not have been stored
+            # Not a matter of recording, but this process has time, and the one that watches the
+            # cameras has not.
+            try:
+                with new_session() as db:
+                    reviewer.step(db)
+            except Exception:
+                log.exception("second look failed")
             time.sleep(INTERVAL)
 
         return work, lambda: None

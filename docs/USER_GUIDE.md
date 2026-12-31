@@ -25,6 +25,9 @@ own settings.
    forgotten.
 3. **God's Eye** then lists the people seen as Person 1, Person 2 and so on. Open one to see where they were and when.
 
+A minute or so after someone appears, TRINETRA looks again at everybody together. Then two numbers can become one, or one can become two.
+What you corrected yourself stays as it is.
+
 TRINETRA does not know names or faces. It compares clothing and build, so **it makes mistakes**, above all with similar clothes. Look at
 the pictures yourself. If a sighting is of a different person, choose **This is someone else**. Never act against somebody because of a
 match alone.

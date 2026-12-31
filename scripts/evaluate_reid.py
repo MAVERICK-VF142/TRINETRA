@@ -190,7 +190,7 @@ def report(folder: Path, detector_name: str) -> None:
 
 def replay(tracks: list[tuple]) -> None:
     """Hand the tracks in the order they began to the product's own matching rule."""
-    from godseye.people.matching import agreement, camera_looks, without_look
+    from godseye.people.matching import agreement, camera_looks, groups, without_look
 
     tracks = sorted(tracks, key=lambda t: t[5])
     person = np.array([t[1] for t in tracks])
@@ -216,14 +216,22 @@ def replay(tracks: list[tuple]) -> None:
             best = max(fits, key=fits.get, default=None)
             is_new = best is None or fits[best] < limit
             given.append(max(given, default=0) + 1 if is_new else best)
-        numbers = np.array(given)
-        joined = (numbers[:, None] == numbers[None]) & pairs
-        right = (joined & same).sum()
-        print(
-            f"  limit {limit:.2f}: {len(set(given)):3d} numbers for {len(set(person))} people,"
-            f" joined correctly {right / max(joined.sum(), 1):.0%},"
-            f" found {right / (same & pairs).sum():.0%} of what belongs together"
-        )
+        everyone = [t[0] for t in tracks]
+        rest = without_look(vector, everyone, camera_looks(vector, everyone, given))
+        camera = np.array(everyone)[:, None]
+        begin, end = np.array([t[5] for t in tracks]), np.array([t[6] for t in tracks])
+        apart = (camera == camera.T) & (begin[:, None] <= end) & (begin <= end[:, None])
+        np.fill_diagonal(apart, False)
+        second = groups(rest @ rest.T, apart, [None] * len(tracks))
+        for name, result in ((f"limit {limit:.2f}", given), ("  second look", second)):
+            numbers = np.array(result)
+            joined = (numbers[:, None] == numbers[None]) & pairs
+            right = (joined & same).sum()
+            print(
+                f"  {name}: {len(set(result)):3d} numbers for {len(set(person))} people,"
+                f" joined correctly {right / max(joined.sum(), 1):.0%},"
+                f" found {right / (same & pairs).sum():.0%} of what belongs together"
+            )
 
 
 if __name__ == "__main__":
