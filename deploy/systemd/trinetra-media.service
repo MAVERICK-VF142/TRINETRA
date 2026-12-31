@@ -1,0 +1,36 @@
+[Unit]
+Description=TRINETRA media server
+PartOf=trinetra.target
+After=network-online.target postgresql.service trinetra-api.service
+StartLimitIntervalSec=0
+
+[Service]
+# Without the secrets: it asks the backend about every request.
+EnvironmentFile=/etc/trinetra/media.env
+SupplementaryGroups=video
+ExecStart=/opt/trinetra/current/.tools/mediamtx /opt/trinetra/current/deploy/mediamtx.yml
+User=trinetra
+Group=trinetra
+UMask=0027
+Restart=always
+RestartSec=3
+Environment=PYTHONDONTWRITEBYTECODE=1 HOME=/var/lib/trinetra
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/var/lib/trinetra
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=trinetra.target

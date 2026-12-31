@@ -64,7 +64,7 @@ More detail is in [Target architecture](docs/TARGET_ARCHITECTURE.md).
 | 7 | Recording and playback | Done: see [what is not covered](docs/IMPLEMENTATION_ROADMAP.md#left-out-of-phase-7) |
 | 8 | Gateways and multiple sites | Done: see [what is not covered](docs/IMPLEMENTATION_ROADMAP.md#left-out-of-phase-8) |
 | 9 | Security hardening | Done: see the [review](docs/SECURITY_REVIEW.md) |
-| 10 | Production deployment and full documentation | Next |
+| 10 | Production deployment and full documentation | Done: see [installing](docs/INSTALLATION.md) and [what was tested](docs/IMPLEMENTATION_ROADMAP.md#left-out-of-phase-10) |
 
 A part is marked done only when it is in the repository and its tests pass.
 
@@ -73,14 +73,16 @@ A part is marked done only when it is in the repository and its tests pass.
 | Document | What it covers |
 |---|---|
 | [Product requirements](docs/PRODUCT_REQUIREMENTS.md) | Who it is for, what it must do, what is out of scope |
+| [Installing](docs/INSTALLATION.md) | Installing, backing up, restoring and upgrading a server |
+| [User guide](docs/USER_GUIDE.md) | Adding cameras, following people, alerts, recordings and accounts |
 | [Target architecture](docs/TARGET_ARCHITECTURE.md) | Components, technology choices and the reasons for them |
 | [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md) | The ten phases, what finishes each one, and the main risks |
 | [AI engine](docs/AI_ENGINE.md) | How people are found and followed, measured accuracy and speed, model licences |
 | [Security and privacy](docs/SECURITY_AND_PRIVACY.md) | Threats, controls, roles and privacy rules |
 | [Audit of the old project](docs/EXISTING_PROJECT_AUDIT.md) | What TRINETRA did, what was broken, and why we are starting again |
 
-To run the backend for development, see its [README](backend/README.md). Camera setup, deployment and API guides will arrive
-with the features they describe.
+To run the backend for development, see its [README](backend/README.md). With `GODSEYE_API_DOCS=true` it
+serves its API documentation.
 
 ## The old TRINETRA code
 

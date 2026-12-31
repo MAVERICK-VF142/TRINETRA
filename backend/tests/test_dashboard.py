@@ -3,13 +3,14 @@
 import os
 import re
 import shutil
+import subprocess
 import threading
 import time
 
 import pytest
 from conftest import PASSWORD
 from playwright.sync_api import expect, sync_playwright
-from test_media import ROOT, make_sample, rig, until  # noqa: F401
+from test_media import FFMPEG, ROOT, make_sample, rig, until  # noqa: F401
 
 CHROME = shutil.which("google-chrome") or shutil.which("chromium")
 
@@ -148,6 +149,21 @@ def test_admin_sets_up_a_site_and_watches_a_camera(ui):
     page.get_by_role("link", name="Retire this camera").click()
     page.get_by_role("button", name="Retire camera").click()
     expect(page.get_by_text("No cameras yet")).to_be_visible()
+
+
+def test_a_camera_that_webrtc_cannot_carry(ui, tmp_path):
+    """Video with B-frames, as some cameras send. It must still play, over HLS."""
+    subprocess.run(
+        f"{FFMPEG} -loglevel error -f lavfi -i testsrc2=size=320x240:rate=10 -t 10 -g 20 "
+        f"-c:v libx264 -preset veryfast -bf 3 -pix_fmt yuv420p {tmp_path}/b.mp4".split(),
+        check=True,
+    )
+    ui.rig.add({"type": "file", "filename": "b.mp4"})
+    page = ui.open()
+    ui.sign_in(page, "org_admin")
+    page.goto(f"{ui.base}/live/")
+    expect(page.locator(".live")).to_have_text("Live, a few seconds behind", timeout=40000)
+    assert playing(page)
 
 
 def test_people_and_roles(ui):

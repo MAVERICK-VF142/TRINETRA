@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Looks after an installed TRINETRA. Run as root.
+set -euo pipefail
+ETC=/etc/trinetra BACKUPS=/var/backups/trinetra APP=/opt/trinetra/current KEEP=14
+WORKERS="supervisor vision recorder"
+
+usage() {
+  cat <<'T'
+trinetra status                 what is running
+trinetra start | stop | restart after changing /etc/trinetra/settings.env, use restart
+trinetra logs [api|media|supervisor|vision|recorder|mailer|gateway]
+trinetra create-admin EMAIL     asks for a password
+trinetra backup [FILE]          database, settings and keys; not the recordings
+trinetra restore FILE           replaces everything in the database
+T
+  exit 2
+}
+
+[ "$(id -u)" = 0 ] || { echo "Run this as root, for example with sudo"; exit 1; }
+
+app() { # runs a program of TRINETRA as its own user, with its settings
+  (
+    set -a
+    . $ETC/secrets.env; . $ETC/server.env; . $ETC/settings.env
+    set +a
+    cd "$APP/backend"
+    PYTHONDONTWRITEBYTECODE=1 setpriv --reuid trinetra --regid trinetra --init-groups "$@"
+  )
+}
+db() { (cd / && setpriv --reuid postgres --regid postgres --init-groups "$@"); }
+
+services() {
+  local central
+  central=$(. $ETC/settings.env; echo "${GODSEYE_CENTRAL_URL:-}")
+  local last=mailer other=gateway
+  [ -z "$central" ] || { last=gateway; other=mailer; }
+  systemctl disable -q --now "trinetra@$other" 2>/dev/null || true
+  echo trinetra-api trinetra-media $(printf 'trinetra@%s ' $WORKERS $last)
+}
+
+start() {
+  local all since missing=x; all=$(services)
+  since=$(db psql -Atc "SELECT now()" trinetra)
+  systemctl enable -q trinetra.target $all
+  systemctl start trinetra.target $all
+  # Up to three minutes: loading the models takes long on a slow machine.
+  for _ in $(seq 180); do
+    sleep 1
+    curl -sf -o /dev/null http://127.0.0.1:8000/health/ready || continue
+    # Being started is not enough: each part must have reported that it is at work.
+    missing=$(db psql -At trinetra -c "SELECT string_agg(n, ', ') FROM unnest(string_to_array('$(reports)', ' ')) n
+      WHERE n NOT IN (SELECT name FROM service_heartbeats WHERE seen_at > '$since')")
+    [ -n "$missing" ] || return 0
+  done
+  [ "$missing" != x ] || missing="the backend"
+  echo "Not working: $missing. See: trinetra logs"; return 1
+}
+reports() { # the names under which the parts that should run report
+  local last=mailer
+  [ -z "$(. $ETC/settings.env; echo "${GODSEYE_CENTRAL_URL:-}")" ] || last=gateway
+  echo "stream-supervisor vision-worker recorder $last"
+}
+stop() { systemctl stop trinetra.target 'trinetra@*' trinetra-api trinetra-media; }
+migrate() { app .venv/bin/alembic upgrade head >/dev/null; }
+
+backup() {
+  local file=${1:-$BACKUPS/trinetra-$(date +%Y%m%d-%H%M%S).tar} work
+  install -d -m 700 $BACKUPS
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' RETURN
+  db pg_dump -Fc trinetra >"$work/database"
+  cp $ETC/secrets.env $ETC/settings.env "$APP/VERSION" "$work/"
+  # Written under another name first, so that a broken backup never looks like a good one.
+  (umask 077; tar -cf "$file.part" -C "$work" database secrets.env settings.env VERSION)
+  mv "$file.part" "$file"
+  if [ $# = 0 ]; then
+    ls -1t $BACKUPS/trinetra-*.tar | tail -n +$((KEEP + 1)) | xargs -r rm --
+    # Those made before upgrades.
+    { ls -1t $BACKUPS/before-*.tar 2>/dev/null || true; } | tail -n +4 | xargs -r rm --
+  fi
+  echo "Saved $file"
+}
+
+load() { # replaces the database with a dump
+  db dropdb --if-exists --force trinetra
+  db createdb -O trinetra trinetra
+  db pg_restore --exit-on-error --no-owner --role=trinetra -d trinetra <"$1"
+}
+
+restore() {
+  local file=${1:-} work revision
+  [ -f "$file" ] || { echo "Which file?"; exit 2; }
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' RETURN
+  tar -xf "$file" -C "$work" database secrets.env settings.env VERSION
+  db pg_restore -l <"$work/database" >/dev/null || { echo "This backup is damaged"; exit 1; }
+  revision=$(db pg_restore --data-only -t alembic_version -f - <"$work/database" | grep -A1 '^COPY' | tail -1)
+  if ! compgen -G "$APP/backend/migrations/versions/${revision}_*.py" >/dev/null; then
+    echo "The backup is from a newer version ($(cat "$work/VERSION")). Install that one first"; exit 1
+  fi
+  stop
+  load "$work/database"
+  # Its keys belong to the database: without them, stored passwords cannot be read.
+  install -m 640 -g trinetra "$work/secrets.env" "$work/settings.env" $ETC/
+  migrate
+  start
+  echo "Restored $file"
+}
+
+case "${1:-}" in
+  start) start ;;
+  stop) stop ;;
+  restart) stop; start ;;
+  status) systemctl --no-pager --plain list-units --all 'trinetra*' ;;
+  logs) case "${2:-}" in
+      "") journalctl -u 'trinetra*' -n 100 --no-pager ;;
+      api | media) journalctl -u "trinetra-$2" -n 100 --no-pager ;;
+      *) journalctl -u "trinetra@$2" -n 100 --no-pager ;;
+    esac ;;
+  create-admin) shift; GODSEYE_ADMIN_PASSWORD=${GODSEYE_ADMIN_PASSWORD:-} app .venv/bin/godseye create-admin "$@" ;;
+  backup) shift; backup "$@" ;;
+  restore) restore "${2:-}" ;;
+  _migrate) migrate ;;
+  _load) load "$2" ;;
+  *) usage ;;
+esac

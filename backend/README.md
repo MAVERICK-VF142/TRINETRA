@@ -64,7 +64,7 @@ media server, as a user who may delete its files:
 uv run godseye recorder
 ```
 
-With `GODSEYE_API_DOCS=true`, interactive API documentation is at <http://127.0.0.1:8000/docs>. It loads scripts from an outside server. Production deployment is not covered yet.
+With `GODSEYE_API_DOCS=true`, interactive API documentation is at <http://127.0.0.1:8000/docs>. It loads scripts from an outside server. To install a server for real use, see the [installation guide](../docs/INSTALLATION.md).
 
 ## Test it
 

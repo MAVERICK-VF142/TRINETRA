@@ -13,7 +13,7 @@ Each phase ends with working, tested software. A phase is done when its exit che
 | 7. Recording | Policies, retention, playback, export | Expired footage is shown to be deleted | Done |
 | 8. Gateways | Offline operation, sync, gateway identity | A site is cut off, reconnected, and has no lost or duplicate events | Done |
 | 9. Hardening | Security review, load and failure tests | No open high-severity findings | Done: see the [review](SECURITY_REVIEW.md) |
-| 10. Production | Deployment, backup, upgrade, full guides | A clean machine is installed and restored using the guide alone | Next |
+| 10. Production | Deployment, backup, upgrade, full guides | A clean machine is installed and restored using the guide alone | Done: see [what is not covered](#left-out-of-phase-10) |
 
 ### What Phase 3 has not proved
 
@@ -43,6 +43,15 @@ Each phase ends with working, tested software. A phase is done when its exit che
 - **Live video from a gateway is sent as the camera makes it.** A slow upload line needs a camera set to a lower quality.
 - **An outage longer than the site keeps data** loses what expired meanwhile, because privacy limits come first. That is 24 hours for
   people and 30 days for alerts, unless changed.
+
+### Left out of Phase 10
+
+- **What was tested**: Debian 13 in a virtual machine, without a graphics card, with one camera playing a video file. This covered installing, live
+  video over HTTPS, recording, a restart of the machine, an upgrade, a broken upgrade that undid itself, and restoring a backup on a
+  second new machine.
+- **Not tried**: a real camera, a graphics card with the installer (`--gpu`), Ubuntu, and arm64.
+- **Recordings are not in the backup.** They are too large for it.
+- **No packages for Docker or Kubernetes.** One machine with systemd is the only supported way.
 
 ## Order of work
 

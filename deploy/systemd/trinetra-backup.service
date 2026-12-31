@@ -1,0 +1,7 @@
+[Unit]
+Description=TRINETRA backup
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/trinetra backup

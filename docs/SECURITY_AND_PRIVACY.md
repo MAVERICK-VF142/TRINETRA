@@ -2,7 +2,7 @@
 
 A camera platform is a tempting target and can harm people if misused. These are the rules the design must follow.
 **They are requirements, and most are not built yet.** Sign-in protection, MFA, roles, approved networks, the audit log,
-encrypted camera credentials and access checks on live video exist. Recording, evidence, gateways and TLS deployment are still to come; the [roadmap](IMPLEMENTATION_ROADMAP.md) shows progress.
+encrypted camera credentials and access checks on live video exist. So do recording, gateways and HTTPS. See the [security review](SECURITY_REVIEW.md) for what was checked and what remains; the [roadmap](IMPLEMENTATION_ROADMAP.md) shows progress.
 
 ## What we protect against
 
