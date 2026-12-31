@@ -30,7 +30,7 @@ encrypted camera credentials and access checks on live video exist. Recording, e
 
 Viewers see outlines of people over live video, without their numbers.
 
-Operators will also handle events and incidents from Phase 6. Site administrators cannot approve networks,
+Operators handle alerts and incidents. Site administrators also write the alert rules. Site administrators cannot approve networks,
 so adding a camera to a new network always involves a second level of authority.
 
 ## Deployment rules
@@ -47,6 +47,10 @@ so adding a camera to a new network always involves a second level of authority.
 - **Appearance data is personal data.** It can single a person out even without a name, so it is protected and deleted like footage.
 - **Limited retention.** Every recording has a deletion date. Indefinite retention is not an option.
 - **People review, software suggests.** AI output is never presented as proof of wrongdoing.
+- **Alert pictures expire.** An alert keeps one picture, which can show bystanders. Alerts are deleted after 30 days unless the site
+  sets another limit, up to a year. Those in an incident stay while it is open, and then for the same time. Erasing a person also
+  removes the alert pictures known to show them, but not ones where they were not recognised.
+- **Emails carry no pictures**, only the rule, camera, site, time and a link that needs signing in.
 - **Visible monitoring.** Operators should put up notices where cameras record. The interface will show when a camera is being recorded.
 - **Accountable viewing.** Live viewing, playback and export are logged.
 

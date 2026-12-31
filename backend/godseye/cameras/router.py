@@ -94,6 +94,7 @@ class CameraIn(BaseModel):
     name: Name
     enabled: bool = True
     detect_people: bool = False
+    detect_vehicles: bool = False
     source: Source
 
 
@@ -102,6 +103,7 @@ class CameraPatch(BaseModel):
     location_id: uuid.UUID | None = None
     enabled: bool | None = None
     detect_people: bool | None = None
+    detect_vehicles: bool | None = None
     source: Source | None = None
 
 
@@ -118,6 +120,7 @@ class CameraOut(BaseModel):
     has_credentials: bool
     enabled: bool
     detect_people: bool
+    detect_vehicles: bool
     created_at: datetime
     state: CameraState
     state_detail: str | None
@@ -142,6 +145,7 @@ class CameraOut(BaseModel):
             has_credentials=camera.credentials_encrypted is not None,
             enabled=camera.enabled,
             detect_people=camera.detect_people,
+            detect_vehicles=camera.detect_vehicles,
             created_at=camera.created_at,
             state=state,
             state_detail=status.detail if observed else None,
@@ -288,6 +292,7 @@ def create_camera(
         name=body.name,
         enabled=body.enabled,
         detect_people=body.detect_people,
+        detect_vehicles=body.detect_vehicles,
     )
     _set_source(camera, body.source, site)
     db.add(camera)
@@ -397,6 +402,8 @@ def update_camera(
             _note_disabled(db, camera)
     if body.detect_people is not None:
         camera.detect_people = body.detect_people
+    if body.detect_vehicles is not None:
+        camera.detect_vehicles = body.detect_vehicles
     if body.source:
         _set_source(camera, body.source, camera.site)
     details = body.model_dump(mode="json", exclude_unset=True, exclude={"source"})
@@ -421,6 +428,7 @@ def retire_camera(
     if camera.retired_at is None:
         camera.retired_at, camera.enabled = utcnow(), False
         camera.credentials_encrypted = None
+        camera.plan_id = None
         _note_disabled(db, camera)
         _audit(db, "camera.retired", request, principal, camera, {"name": camera.name})
         db.commit()

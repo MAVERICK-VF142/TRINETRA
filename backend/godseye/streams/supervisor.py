@@ -10,6 +10,9 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session, joinedload
 
+from godseye.alerts import service as alerts
+from godseye.alerts.engine import RuleSpec
+from godseye.alerts.models import Alert, AlertEvent, Rule, RuleKind
 from godseye.auth.deps import principal_for_session
 from godseye.auth.permissions import Permission
 from godseye.cameras.models import Camera, CameraState, CameraStateChange, CameraStatus
@@ -29,6 +32,7 @@ CONNECT_GRACE = timedelta(seconds=15)
 STALL_AFTER = timedelta(seconds=15)
 HISTORY_KEPT = timedelta(days=90)
 LOCK_ID = 0x60D5E4E
+DOWN = (CameraState.OFFLINE, CameraState.STALLED, CameraState.BLOCKED, CameraState.ERROR)
 
 
 def heartbeat_limit() -> timedelta:
@@ -79,6 +83,7 @@ class Supervisor:
         try:
             self._reconcile(db, cameras)
             self._check_viewers(db)
+            self._check_rules(db, cameras)
             detail = {"media_server": "ok"}
         except MediaUnavailable as exc:
             for camera in cameras:
@@ -89,6 +94,7 @@ class Supervisor:
         if now - self._pruned_at > timedelta(hours=1):
             db.execute(delete(CameraStateChange).where(CameraStateChange.at < now - HISTORY_KEPT))
             db.execute(delete(PlaybackSession).where(PlaybackSession.ended_at < now - HISTORY_KEPT))
+            alerts.forget_expired(db, now)
             self._pruned_at = now
         db.commit()
 
@@ -116,6 +122,28 @@ class Supervisor:
             if path.startswith("cam-"):
                 self.media.remove(path)
                 self._applied.pop(path, None)
+
+    def _check_rules(self, db: Session, cameras: list[Camera]) -> None:
+        """Raise an alert, once per breakdown, for cameras that give no picture."""
+        now, by_id = utcnow(), {c.id: c for c in cameras}
+        rules = select(Rule).where(
+            Rule.enabled, Rule.kind == RuleKind.CAMERA_DOWN, Rule.camera_id.in_(by_id)
+        )
+        for rule in db.scalars(rules).all():
+            camera = by_id[rule.camera_id]
+            status = camera.status
+            if (
+                status.state not in DOWN
+                or now - status.since < timedelta(seconds=rule.seconds)
+                or not RuleSpec.of(rule, camera.site.timezone).active(now.timestamp())
+            ):
+                continue
+            raised = select(AlertEvent.id).join(Alert, Alert.id == AlertEvent.alert_id)
+            raised = raised.where(Alert.rule_id == rule.id, AlertEvent.at >= status.since)
+            if db.scalar(raised.limit(1)):
+                alerts.still_applies(db, rule.id, now)
+            else:
+                alerts.raise_alert(db, rule.id, now, detail=status.detail)
 
     def _apply(self, path: str, config: dict, exists: bool) -> None:
         digest = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()

@@ -13,6 +13,7 @@ scale or keep running by itself.
 | Stream supervisor | Keeps the media server in step with the camera list and records camera health | Each gateway |
 | MediaMTX | Pulls camera streams, serves WebRTC and HLS, writes recordings | Each gateway |
 | AI worker | Reads frames, detects, tracks, sends events | At the site or on a GPU machine |
+| Mailer | Sends alerts by email, and tries again when the mail server is down | Central |
 | Command centre | The web interface | Central |
 | PostgreSQL | System of record | Central |
 

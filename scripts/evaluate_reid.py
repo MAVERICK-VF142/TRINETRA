@@ -60,10 +60,10 @@ def labels(folder: Path) -> list[list[int]]:
 def extract(folder: Path, models: Path, device: str, detector_name: str) -> None:
     import cv2
 
-    from godseye.vision.models import AppearanceModel, PersonDetector
+    from godseye.vision.models import AppearanceModel, Detector
     from godseye.vision.tracker import Tracker, overlap
 
-    detect = PersonDetector(models / f"{detector_name}.onnx", device)
+    detect = Detector(models / f"{detector_name}.onnx", device)
     describe = AppearanceModel(models / "youtureid.onnx", device)
     truth = labels(folder)
     views, vectors, found, expected = [], [], 0, 0
@@ -81,7 +81,7 @@ def extract(folder: Path, models: Path, device: str, detector_name: str) -> None
             if not ok:
                 break
             started = time.perf_counter()
-            detections = detect(frame)
+            detections = detect(frame)["person"]
             spent["detect"].append(time.perf_counter() - started)
             seen, _ = tracker.update(detections, number / FPS)
             boxes = np.array([t.box for t in seen]).reshape(-1, 4)

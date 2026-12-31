@@ -3,10 +3,34 @@
 import { useState } from "react";
 import { useMe } from "@/components/shell";
 import { Field, Form, Page } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, type Severity, useApi } from "@/lib/api";
+
+function AlertEmail() {
+  const email = useApi<{ available: boolean; level: Severity | null }>("/alerts/email");
+  const [saved, setSaved] = useState(false);
+  if (!email.data) return null;
+  return (
+    <>
+      <h2>Alerts by email</h2>
+      {!email.data.available ? <p>This installation cannot send email yet. Alerts appear in the dashboard.</p> : (
+        <Form submit="Save" save={async (v) => { await api("/alerts/email", "PUT", { level: v.level || null }); setSaved(true); }}>
+          <Field label="Send me" hint="For the sites you can see. The emails contain no pictures.">
+            <select name="level" defaultValue={email.data.level ?? ""} onChange={() => setSaved(false)}>
+              <option value="">Nothing</option>
+              <option value="high">Urgent alerts</option>
+              <option value="medium">Urgent and important alerts</option>
+              <option value="low">Every alert</option>
+            </select>
+          </Field>
+          {saved && <p role="status">Saved.</p>}
+        </Form>
+      )}
+    </>
+  );
+}
 
 export default function Account() {
-  const { user } = useMe();
+  const { user, can } = useMe();
   const [saved, setSaved] = useState(false);
   const [mfa, setMfa] = useState(user.mfa_enabled);
   const [secret, setSecret] = useState<string | null>(null);
@@ -26,6 +50,7 @@ export default function Account() {
           <Field label="Your password"><input name="password" type="password" autoComplete="current-password" required /></Field>
         </Form>
       )}
+      {can("alert:handle") && <AlertEmail />}
       <h2>Password</h2>
       {saved ? <p role="status">Password changed. Other devices have been signed out.</p> : (
         <Form submit="Change password" save={async (v) => { await api("/auth/password", "POST", { current_password: v.current, new_password: v.new }); setSaved(true); }}>

@@ -65,11 +65,12 @@ export function Field({ label, hint, children }: {
 }
 
 /** A form that runs `save`, shows any error, then goes to `then`. */
-export function Form({ submit, save, then, danger, children }: {
+export function Form({ submit, save, then, danger, wide, children }: {
   submit: string;
   save: (values: Record<string, string>, form: FormData) => Promise<unknown>;
   then?: string | ((result: unknown) => string);
   danger?: boolean;
+  wide?: boolean;
   children?: ReactNode;
 }) {
   const router = useRouter();
@@ -92,7 +93,7 @@ export function Form({ submit, save, then, danger, children }: {
     }
   }
   return (
-    <form onSubmit={onSubmit}>
+    <form onSubmit={onSubmit} className={wide ? "wide" : undefined}>
       {children}
       <Problem error={error} />
       <button type="submit" className={danger ? "danger" : "primary"} disabled={busy}>

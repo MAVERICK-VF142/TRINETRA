@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ForeignKey, Index, LargeBinary, UniqueConstraint
+from sqlalchemy import ForeignKey, Index, LargeBinary, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship
 
@@ -29,7 +29,7 @@ class Person(IdMixin, Base):
 
 
 class Sighting(IdMixin, Base):
-    """One uninterrupted appearance of one person on one camera."""
+    """One uninterrupted appearance of one person or vehicle on one camera."""
 
     __tablename__ = "sightings"
     __table_args__ = (
@@ -39,6 +39,7 @@ class Sighting(IdMixin, Base):
     )
 
     camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cameras.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(8), default="person")  # or "vehicle"
     # Empty when re-identification is off, or before there is enough to go on.
     person_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("persons.id", ondelete="CASCADE")
@@ -64,7 +65,7 @@ class Sighting(IdMixin, Base):
 
 
 class LiveBoxes(Base):
-    """Where people are in the picture right now, for drawing over live video."""
+    """Where people and vehicles are in the picture right now, for drawing over live video."""
 
     __tablename__ = "live_boxes"
 
@@ -72,5 +73,5 @@ class LiveBoxes(Base):
         ForeignKey("cameras.id", ondelete="CASCADE"), primary_key=True
     )
     at: Mapped[datetime]
-    # Each has "box" (x1, y1, x2, y2 as fractions of the picture) and "sighting_id".
+    # Each has "box" (x1, y1, x2, y2 as fractions of the picture), "sighting_id" and "kind".
     boxes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)

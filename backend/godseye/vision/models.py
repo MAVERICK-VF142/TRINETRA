@@ -1,12 +1,15 @@
-"""Runs the neural networks: one finds people, the other describes how each one looks."""
+"""Runs the neural networks: one finds people and vehicles, the other describes how people look."""
 
+from collections.abc import Iterable
 from pathlib import Path
 
 import cv2
 import numpy as np
 import onnxruntime as ort
 
-PERSON = 0  # class index in COCO, the dataset the detector was trained on
+# Class indexes in COCO, the dataset the detector was trained on. Vehicles are cars, motorcycles,
+# buses and trucks, taken together because it often confuses them.
+CLASSES = {"person": [0], "vehicle": [2, 3, 5, 7]}
 
 
 def open_model(path: Path, device: str) -> ort.InferenceSession:
@@ -21,7 +24,7 @@ def open_model(path: Path, device: str) -> ort.InferenceSession:
     return session
 
 
-class PersonDetector:
+class Detector:
     """YOLOX, exported without its final decoding step."""
 
     def __init__(self, path: Path, device: str = "cpu") -> None:
@@ -38,8 +41,10 @@ class PersonDetector:
         self.cells = np.concatenate(cells).astype(np.float32)
         self.strides = np.concatenate(strides).astype(np.float32)
 
-    def __call__(self, frame: np.ndarray, floor: float = 0.1) -> np.ndarray:
-        """Return rows of x1, y1, x2, y2, score in frame pixels. ``frame`` is BGR."""
+    def __call__(
+        self, frame: np.ndarray, kinds: Iterable[str] = ("person",), floor: float = 0.1
+    ) -> dict[str, np.ndarray]:
+        """For each kind, rows of x1, y1, x2, y2, score in frame pixels. ``frame`` is BGR."""
         height, width = frame.shape[:2]
         scale = min(self.size / height, self.size / width)
         resized = cv2.resize(frame, (round(width * scale), round(height * scale)))
@@ -48,7 +53,17 @@ class PersonDetector:
         tensor = canvas.transpose(2, 0, 1)[None].astype(np.float32)
         out = self.session.run(None, {self.input_name: tensor})[0][0]
 
-        scores = out[:, 4] * out[:, 5 + PERSON]
+        return {
+            kind: self._boxes(
+                out, out[:, 4] * out[:, [5 + c for c in CLASSES[kind]]].max(1), scale, frame, floor
+            )
+            for kind in kinds
+        }
+
+    def _boxes(
+        self, out: np.ndarray, scores: np.ndarray, scale: float, frame: np.ndarray, floor: float
+    ) -> np.ndarray:
+        height, width = frame.shape[:2]
         keep = scores >= floor
         out, scores = out[keep], scores[keep]
         centre = (out[:, :2] + self.cells[keep]) * self.strides[keep] / scale

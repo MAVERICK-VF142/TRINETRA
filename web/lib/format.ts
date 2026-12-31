@@ -1,4 +1,4 @@
-import type { CameraState, Role } from "./api";
+import type { Alert, CameraState, Role, Rule, RuleKind, Severity } from "./api";
 
 export const STATE_LABEL: Record<CameraState, string> = {
   pending: "Waiting to start",
@@ -31,7 +31,7 @@ export const ROLES: Record<Role, { label: string; about: string }> = {
   super_admin: { label: "Super administrator", about: "Runs the whole installation" },
   org_admin: { label: "Organisation administrator", about: "Manages every site, camera and person" },
   site_admin: { label: "Site administrator", about: "Manages cameras at chosen sites" },
-  operator: { label: "Security operator", about: "Watches cameras and follows people at chosen sites" },
+  operator: { label: "Security operator", about: "Watches cameras, handles alerts and follows people at chosen sites" },
   auditor: { label: "Auditor", about: "Reads the activity log; cannot watch video" },
   viewer: { label: "Viewer", about: "Watches cameras at chosen sites" },
 };
@@ -58,3 +58,46 @@ export function lasted(from: string, to: string): string {
 }
 
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+export const SEVERITY: Record<Severity, { label: string; tone: Tone }> = {
+  high: { label: "Urgent", tone: "bad" },
+  medium: { label: "Important", tone: "wait" },
+  low: { label: "Minor", tone: "none" },
+};
+export const RULE_KIND: Record<RuleKind, string> = {
+  enter: "Someone is in an area",
+  line: "Someone crosses a line",
+  loiter: "Someone stays too long",
+  crowd: "Too many at once",
+  camera_down: "The camera stops working",
+};
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export const dayName = (day: number) => DAYS[day]!;
+
+export function duration(s: number): string {
+  if (s % 3600 === 0) return count(s / 3600, "hour");
+  return s % 60 === 0 ? count(s / 60, "minute") : count(s, "second");
+}
+
+/** What a rule does, in one sentence. */
+export function explain(r: Rule): string {
+  const who = r.people && r.vehicles ? "a person or vehicle" : r.vehicles ? "a vehicle" : "a person";
+  const many = r.people && r.vehicles ? "people and vehicles" : r.vehicles ? "vehicles" : "people";
+  const where = r.points.length ? "in the marked area" : "anywhere in the picture";
+  const what = {
+    enter: `When ${who} is ${where}`,
+    line: `When ${who} crosses the line${r.direction === "any" ? "" : " in the marked direction"}`,
+    loiter: `When ${who} stays ${where} for ${duration(r.seconds ?? 0)}`,
+    crowd: `When ${r.count} or more ${many} are ${where}`,
+    camera_down: `When there is no picture for ${duration(r.seconds ?? 0)}`,
+  }[r.kind];
+  const days = r.days.length === 7 ? "" : `, on ${r.days.map(dayName).join(", ")}`;
+  const hours = r.starts && r.ends ? `, from ${r.starts.slice(0, 5)} to ${r.ends.slice(0, 5)}` : "";
+  return `${what}${days}${hours}.`;
+}
+
+export function alertState(a: Alert): string {
+  if (a.state === "new") return "Nobody is looking at it yet";
+  if (a.state === "handling") return `${a.handler} is looking at it`;
+  return a.outcome === "real" ? "Closed: it was real" : "Closed: false alarm";
+}

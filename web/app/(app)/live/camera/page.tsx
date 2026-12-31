@@ -26,6 +26,7 @@ export default function CameraPage() {
       actions={
         <>
           {can("camera:view_live") && <button type="button" onClick={() => void frame.current?.requestFullscreen()}>Full screen</button>}
+          {can("alert:handle") && <Link className="button" href={`/alerts/rules/?camera=${id}`}>Alert rules</Link>}
           {can("camera:manage") && <Link className="button" href={`/cameras/edit/?id=${id}`}>Edit camera</Link>}
         </>
       }
@@ -39,6 +40,7 @@ export default function CameraPage() {
               {cam.state_detail && <span>{cam.state_detail}</span>}
               {cam.tracks[0] && <span>{cam.tracks[0].codec}{cam.tracks[0].width && `, ${cam.tracks[0].width} by ${cam.tracks[0].height}`}</span>}
               {cam.detect_people && <span>Finds people</span>}
+              {cam.detect_vehicles && <span>Finds vehicles</span>}
               {cam.vendor && <span>{cam.vendor}</span>}
               {cam.source_host && <span>{cam.source_host}</span>}
             </p>

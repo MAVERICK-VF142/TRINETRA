@@ -117,7 +117,7 @@ def media_auth(body: MediaAuthIn, request: Request, db: Session = Depends(get_db
     if body.action == "read" and body.protocol == "rtsp":
         if (
             camera.enabled
-            and camera.detect_people
+            and (camera.detect_people or camera.detect_vehicles)
             and body.user == "vision"
             and _matches(body.password, tokens.analysis_password(body.path))
         ):

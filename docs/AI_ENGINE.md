@@ -1,13 +1,13 @@
 # AI engine
 
-How TRINETRA finds people and follows them between cameras, how well it does so, and what must be settled before selling it.
+How TRINETRA finds people and vehicles, follows people between cameras, how well it does so, and what must be settled before selling it.
 
 ## How it works
 
-One process, `godseye vision`, handles every camera with finding people turned on. About five times a second for each camera it:
+One process, `godseye vision`, handles every camera with finding people or vehicles turned on. About five times a second for each camera it:
 
-1. **Finds people** in the newest picture with YOLOX.
-2. **Follows them within the camera** by movement, using the ByteTrack method.
+1. **Finds people and vehicles** in the newest picture with YOLOX. Cars, motorcycles, buses and trucks all count as vehicles.
+2. **Follows them within the camera** by movement, using the ByteTrack method. Steps 3 and 4 are for people only.
 3. **Describes how they look.** From up to 10 clear views it makes a list of 768 numbers. Views where someone is small, cut off or hidden behind another person are not used.
 4. **Decides who it is** after 4 clear views, by comparing with everyone still remembered at that site.
 
@@ -19,6 +19,23 @@ One process, `godseye vision`, handles every camera with finding people turned o
 
 Likeness is the average of the three most similar earlier sightings. Two people in the same picture never get the same number.
 Nobody is compared between sites. When the machine is too slow, it skips pictures instead of falling behind, and live video is not affected.
+
+## Alert rules
+
+After each picture, the worker checks the camera's rules against the point where each person or vehicle touches the ground:
+the middle of the bottom edge of its outline.
+
+| Rule | Applies when |
+|---|---|
+| In an area | They are inside in two pictures. Leaving for 3 seconds and coming back counts again. |
+| Crossing a line | Their path passes between the ends of the line, in the chosen direction. Standing on it does not count. |
+| Staying too long | They are inside for the whole time, with gaps of up to 3 seconds |
+| Too many at once | The number is reached for 2 seconds. It must stay lower for 10 seconds before it counts again. |
+| Camera stopped | There was no picture for the chosen time. The stream supervisor checks this one, not the worker. |
+
+A repeat within the rule's quiet time joins its open alert, and so does a cause that simply goes on. After an operator closes the
+alert, the next time is a new one. If the picture hides someone's feet, the point is wrong, so mark areas where the ground is visible.
+If someone is lost from view and found again, their time in an area starts over.
 
 ## Accuracy
 

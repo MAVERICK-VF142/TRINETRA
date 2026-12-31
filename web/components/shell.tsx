@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, Suspense, useContext } from "react";
-import { type Me, useApi } from "@/lib/api";
+import { type AlertCounts, type Me, useApi } from "@/lib/api";
 import { ROLES } from "@/lib/format";
 import { Problem } from "./ui";
 
@@ -16,6 +16,9 @@ export function useMe() {
 const NAV = [
   { href: "/", label: "Overview", needs: "camera:read" },
   { href: "/live/", label: "Live", needs: "camera:view_live" },
+  { href: "/map/", label: "Map", needs: "camera:read" },
+  { href: "/alerts/", label: "Alerts", needs: "alert:handle" },
+  { href: "/incidents/", label: "Incidents", needs: "alert:handle" },
   { href: "/gods-eye/", label: "God's Eye", needs: "person:search" },
   { href: "/cameras/", label: "Cameras", needs: "camera:read" },
   { href: "/sites/", label: "Sites", needs: "site:read" },
@@ -26,6 +29,8 @@ const NAV = [
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { data: me, error } = useApi<Me>("/auth/me");
+  const alerts = useApi<AlertCounts>(me?.permissions.includes("alert:handle") ? "/alerts/counts" : null, 5000);
+  const fresh = alerts.data?.new ?? 0;
   if (!me) return error && error.status !== 401 ? <Problem error={error} /> : null;
   return (
     <MeContext value={me}>
@@ -38,7 +43,10 @@ export function Shell({ children }: { children: ReactNode }) {
               const here = n.href === "/" ? path === "/" : path.startsWith(n.href);
               return (
                 <li key={n.href}>
-                  <Link href={n.href} aria-current={here ? "page" : undefined}>{n.label}</Link>
+                  <Link href={n.href} aria-current={here ? "page" : undefined}>
+                    {n.label}
+                    {n.href === "/alerts/" && fresh > 0 && <span className="count">{fresh}<span className="sr"> new</span></span>}
+                  </Link>
                 </li>
               );
             })}

@@ -1,9 +1,9 @@
 import uuid
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, ForeignKey, String, UniqueConstraint
+from sqlalchemy import CheckConstraint, ForeignKey, LargeBinary, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, deferred, mapped_column
 
 from godseye.core.db import Base, CreatedMixin, IdMixin
 
@@ -40,6 +40,8 @@ class Site(IdMixin, CreatedMixin, Base):
     reid_enabled: Mapped[bool] = mapped_column(default=False)
     reid_keep_hours: Mapped[int] = mapped_column(default=24)
     last_person_number: Mapped[int] = mapped_column(default=0)
+    alert_keep_days: Mapped[int] = mapped_column(default=30)
+    last_incident_number: Mapped[int] = mapped_column(default=0)
 
 
 class Location(IdMixin, CreatedMixin, Base):
@@ -53,3 +55,15 @@ class Location(IdMixin, CreatedMixin, Base):
     parent_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("locations.id"), index=True)
     kind: Mapped[LocationKind] = mapped_column(String(16))
     name: Mapped[str] = mapped_column(String(120))
+
+
+class SitePlan(IdMixin, CreatedMixin, Base):
+    """A drawing of a site or one of its floors, on which cameras are placed."""
+
+    __tablename__ = "site_plans"
+    __table_args__ = (UniqueConstraint("site_id", "name"),)
+
+    site_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sites.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(120))
+    media_type: Mapped[str] = mapped_column(String(20))
+    image: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))

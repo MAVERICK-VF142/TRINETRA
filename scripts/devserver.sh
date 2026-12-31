@@ -73,6 +73,7 @@ start() {
   launch media "$ROOT/.tools/mediamtx" "$ROOT/deploy/mediamtx.yml"
   launch supervisor "$VENV/bin/godseye" supervisor
   launch vision "$VENV/bin/godseye" vision
+  launch mailer "$VENV/bin/godseye" mailer
   for _ in $(seq 50); do
     curl -sf http://127.0.0.1:8000/health/ready >/dev/null && break
     sleep 0.2
@@ -81,7 +82,7 @@ start() {
 }
 
 stop() {
-  for name in vision supervisor media api; do
+  for name in mailer vision supervisor media api; do
     if running "$name"; then
       kill "$(cat "$DATA/run/$name.pid")"
       for _ in $(seq 50); do running "$name" || break; sleep 0.2; done
@@ -93,7 +94,7 @@ stop() {
 }
 
 status() {
-  for name in api media supervisor vision; do
+  for name in api media supervisor vision mailer; do
     running "$name" && echo "$name: running" || echo "$name: stopped"
   done
   "$(pg_bin)/pg_ctl" -D "$DATA/pg" status >/dev/null && echo "database: running" || echo "database: stopped"

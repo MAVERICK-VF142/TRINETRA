@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from godseye.alerts.router import router as alerts_router
 from godseye.audit.router import router as audit_router
 from godseye.auth.router import router as auth_router
 from godseye.cameras.router import router as cameras_router
@@ -16,7 +17,9 @@ from godseye.core.config import get_settings
 from godseye.core.db import get_db
 from godseye.core.errors import ApiError
 from godseye.dashboard import Dashboard
+from godseye.incidents.router import router as incidents_router
 from godseye.people.router import router as people_router
+from godseye.sites.plans import router as plans_router
 from godseye.sites.router import router as sites_router
 from godseye.streams.router import router as streams_router
 
@@ -76,6 +79,9 @@ def create_app() -> FastAPI:
         sites_router,
         cameras_router,
         people_router,
+        plans_router,
+        alerts_router,
+        incidents_router,
         streams_router,
         audit_router,
     )

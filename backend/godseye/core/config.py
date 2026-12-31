@@ -54,6 +54,16 @@ class Settings(BaseSettings):
     vision_device: Literal["cpu", "cuda"] = "cpu"
     vision_fps: float = 5.0  # pictures examined per second and camera
 
+    # Emails about alerts. Without a mail server, alerts appear in the dashboard only.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_security: Literal["starttls", "tls", "none"] = "starttls"
+    smtp_username: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    mail_from: str = ""
+    # Address of the dashboard, for links in emails.
+    public_url: str = "http://127.0.0.1:8000"
+
     # Folder with the built dashboard. Empty: serve the API only.
     web_dir: str = ""
 

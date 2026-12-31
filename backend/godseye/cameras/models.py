@@ -62,6 +62,13 @@ class Camera(IdMixin, CreatedMixin, Base):
     credentials_encrypted: Mapped[str | None]
     enabled: Mapped[bool] = mapped_column(default=True)
     detect_people: Mapped[bool] = mapped_column(default=False)
+    detect_vehicles: Mapped[bool] = mapped_column(default=False)
+    # Where it stands on a site plan, as fractions of the drawing.
+    plan_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("site_plans.id", ondelete="SET NULL"), index=True
+    )
+    plan_x: Mapped[float | None]
+    plan_y: Mapped[float | None]
     retired_at: Mapped[datetime | None]
     site: Mapped[Site] = relationship()
     status: Mapped["CameraStatus | None"] = relationship(uselist=False)

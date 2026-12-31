@@ -17,6 +17,7 @@ export interface Camera {
   has_credentials: boolean;
   enabled: boolean;
   detect_people: boolean;
+  detect_vehicles: boolean;
   state: CameraState;
   state_detail: string | null;
   state_since: string | null;
@@ -33,6 +34,7 @@ export interface Site {
   authorized_networks: string[];
   reid_enabled: boolean;
   reid_keep_hours: number;
+  alert_keep_days: number;
 }
 export interface Location {
   id: string;
@@ -88,8 +90,71 @@ export interface Sighting {
 export interface PersonDetail extends PersonSummary { path: Sighting[] }
 export interface Detections {
   at: string | null;
-  boxes: { box: [number, number, number, number]; sighting_id: string; person: PersonRef | null }[];
+  boxes: { box: [number, number, number, number]; sighting_id: string; kind: "person" | "vehicle"; person: PersonRef | null }[];
 }
+export type Severity = "low" | "medium" | "high";
+export type RuleKind = "enter" | "line" | "loiter" | "crowd" | "camera_down";
+export type Point = [number, number];
+export interface Rule {
+  id: string;
+  camera_id: string;
+  camera_name: string;
+  site_id: string;
+  name: string;
+  kind: RuleKind;
+  enabled: boolean;
+  severity: Severity;
+  points: Point[];
+  people: boolean;
+  vehicles: boolean;
+  seconds: number | null;
+  count: number | null;
+  direction: "any" | "left" | "right";
+  days: number[];
+  starts: string | null;
+  ends: string | null;
+  quiet_minutes: number;
+  alerts: number;
+  false_alarms: number;
+}
+export interface Alert {
+  id: string;
+  site_id: string;
+  camera_id: string;
+  camera_name: string;
+  rule_id: string | null;
+  rule_name: string;
+  kind: RuleKind;
+  severity: Severity;
+  state: "new" | "handling" | "closed";
+  first_at: string;
+  last_at: string;
+  times: number;
+  detail: string | null;
+  has_picture: boolean;
+  handler: string | null;
+  outcome: "real" | "false_alarm" | null;
+  note: string | null;
+  closed_at: string | null;
+  incident_id: string | null;
+}
+export interface AlertDetail extends Alert { incident_number: number | null; persons: PersonRef[]; events: string[] }
+export interface AlertCounts { new: number; handling: number; cameras: Record<string, number> }
+export interface Incident {
+  id: string;
+  site_id: string;
+  site_name: string;
+  number: number;
+  title: string;
+  created_at: string;
+  closed_at: string | null;
+  alerts: number;
+}
+export interface IncidentDetail extends Incident {
+  entries: { at: string; author: string; kind: "opened" | "note" | "alert" | "closed" | "reopened"; text: string | null }[];
+  evidence: Alert[];
+}
+export interface Plan { id: string; site_id: string; name: string; cameras: { camera_id: string; x: number; y: number }[] }
 export interface AuditEntry {
   id: number;
   at: string;
@@ -110,8 +175,11 @@ export async function api<T = void>(path: string, method = "GET", body?: unknown
   try {
     response = await fetch(`/api/v1${path}`, {
       method,
-      headers: { "X-GodsEye-CSRF": "1", ...(body !== undefined && { "Content-Type": "application/json" }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: {
+        "X-GodsEye-CSRF": "1",
+        ...(body !== undefined && { "Content-Type": body instanceof Blob ? "application/octet-stream" : "application/json" }),
+      },
+      body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, "network", "The server cannot be reached. Check your connection.");

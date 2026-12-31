@@ -23,12 +23,15 @@ class Permission(StrEnum):
     # See the people followed between cameras, and correct wrong matches.
     PERSON_SEARCH = "person:search"
     REID_MANAGE = "reid:manage"
+    # See and handle alerts, and work on incidents.
+    ALERT_HANDLE = "alert:handle"
+    RULE_MANAGE = "rule:manage"
 
 
 P = Permission
 _VIEWER = {P.SITE_READ, P.CAMERA_READ, P.CAMERA_VIEW_LIVE}
-_OPERATOR = _VIEWER | {P.PERSON_SEARCH}
-_SITE_ADMIN = _OPERATOR | {P.CAMERA_MANAGE}
+_OPERATOR = _VIEWER | {P.PERSON_SEARCH, P.ALERT_HANDLE}
+_SITE_ADMIN = _OPERATOR | {P.CAMERA_MANAGE, P.RULE_MANAGE}
 _ORG_ADMIN = _SITE_ADMIN | {
     P.USER_MANAGE,
     P.SITE_MANAGE,

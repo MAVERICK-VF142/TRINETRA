@@ -8,10 +8,11 @@ pytest.importorskip("cv2", reason="needs the 'vision' extra")
 
 from test_media import rig, until  # noqa: E402, F401
 
+from godseye.alerts.models import Alert  # noqa: E402
 from godseye.people.models import LiveBoxes, Person, Sighting  # noqa: E402
 from godseye.streams.models import ServiceHeartbeat  # noqa: E402
 from godseye.vision.tracker import Tracker  # noqa: E402
-from godseye.vision.worker import NAME, Worker  # noqa: E402
+from godseye.vision.worker import NAME, CameraAnalyser, Frame, Worker  # noqa: E402
 
 
 def row(x, y=50, score=0.9, w=40, h=120):
@@ -81,9 +82,9 @@ def test_worker_records_people_from_a_live_stream(rig, monkeypatch):  # noqa: F8
 
     shapes = set()
 
-    def detect(image):
+    def detect(image, kinds):
         shapes.add(image.shape)
-        return rows(row(100))
+        return {"person": rows(row(100)), "vehicle": rows(row(200))}
 
     worker = Worker(detect, lambda crop: np.eye(1, 768, dtype=np.float32)[0])
 
@@ -102,14 +103,66 @@ def test_worker_records_people_from_a_live_stream(rig, monkeypatch):  # noqa: F8
     rig.admin.patch(f"/api/v1/cameras/{camera}", json={"detect_people": True})
     pump(lambda: db.query(Person).count() == 1)
     assert shapes == {(240, 320, 3)}
-    sighting = db.query(Sighting).one()
+    sighting = db.query(Sighting).one()  # nobody asked for vehicles
     assert sighting.person_id and sighting.picture[:2] == b"\xff\xd8"
     live = rig.admin.get(f"/api/v1/cameras/{camera}/detections").json()
     assert live["boxes"][0]["person"]["number"] == 1
     assert live["boxes"][0]["box"][0] == pytest.approx(100 / 320, abs=0.01)
 
-    rig.admin.patch(f"/api/v1/cameras/{camera}", json={"detect_people": False})
+    # A rule made while the worker runs takes effect, and its alert shows who and where.
+    rule = {"name": "Yard at night", "kind": "enter", "severity": "high"}
+    rig.admin.post(f"/api/v1/cameras/{camera}/rules", json=rule).raise_for_status()
+    pump(lambda: db.query(Alert).count() == 1)
+    [alert] = rig.admin.get("/api/v1/alerts").json()
+    detail = rig.admin.get(f"/api/v1/alerts/{alert['id']}").json()
+    assert detail["persons"][0]["number"] == 1 and detail["times"] == 1
+    picture = rig.admin.get(f"/api/v1/alerts/{alert['id']}/picture").content
+    assert picture[:2] == b"\xff\xd8"
+
+    both = {"detect_vehicles": True}
+    rig.admin.patch(f"/api/v1/cameras/{camera}", json=both).raise_for_status()
+    pump(lambda: db.query(Sighting).filter_by(kind="vehicle").count() == 1)
+    vehicle = db.query(Sighting).filter_by(kind="vehicle").one()
+    assert vehicle.person_id is None and vehicle.picture is None
+
+    off = {"detect_people": False, "detect_vehicles": False}
+    rig.admin.patch(f"/api/v1/cameras/{camera}", json=off)
     pump(lambda: not worker.cameras)
     assert db.get(LiveBoxes, uuid.UUID(camera)) is None
     time.sleep(0.1)
     worker.close()
+
+
+def test_a_picture_that_could_not_be_stored_is_not_forgotten(world, monkeypatch):
+    """The database fails just as the alert is raised; the alert comes once it works again."""
+    from godseye.alerts import service
+    from godseye.alerts.engine import RuleSpec
+    from godseye.alerts.models import Rule
+    from godseye.cameras.models import Camera
+
+    db = world.db
+    camera = Camera(site=world.site, name="Gate", source_type="file", source_ref="a.mp4")
+    rule = Rule(camera=camera, name="Gate", kind="enter", severity="low", days=list(range(7)))
+    db.add_all([camera, rule])
+    db.commit()
+    found = {"person": rows(row(100))}
+    analyser = CameraAnalyser(camera.id, False, lambda image, kinds: found, None)
+    analyser.set_rules([RuleSpec.of(rule, "UTC")])
+    start = time.time()
+
+    def look(i):
+        analyser.process(db, Frame(np.zeros((240, 320, 3), np.uint8), start + i / 5))
+
+    def broken(*args):
+        raise RuntimeError("database went away")
+
+    for i in range(3):
+        look(i)
+    with monkeypatch.context() as m:
+        m.setattr(service, "raise_alert", broken)
+        with pytest.raises(RuntimeError):
+            look(3)
+    db.rollback()
+    for i in range(4, 9):
+        look(i)
+    assert db.query(Alert).one().times == 1

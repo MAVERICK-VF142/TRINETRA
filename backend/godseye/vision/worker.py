@@ -1,4 +1,4 @@
-"""Finds and follows people in live video, and records where each was seen.
+"""Finds and follows people and vehicles in live video, and records where each was seen.
 
 One process handles every camera that has detection switched on. It always takes the newest
 picture and skips the ones it was too slow for, so overload lowers the rate, never adds delay.
@@ -10,6 +10,7 @@ import threading
 import time
 import uuid
 from collections import deque
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,6 +21,9 @@ from sqlalchemy import select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from godseye.alerts import service as alerts
+from godseye.alerts.engine import Engine, RuleSpec, Subject
+from godseye.alerts.models import Rule, RuleKind
 from godseye.cameras.models import Camera
 from godseye.core.config import get_settings
 from godseye.core.db import get_engine, new_session, utcnow
@@ -28,7 +32,7 @@ from godseye.people.models import LiveBoxes, Sighting
 from godseye.sites.models import Site
 from godseye.streams import tokens
 from godseye.streams.models import ServiceHeartbeat
-from godseye.vision.models import AppearanceModel, PersonDetector
+from godseye.vision.models import AppearanceModel, Detector
 from godseye.vision.tracker import Track, Tracker, overlap
 
 log = logging.getLogger(__name__)
@@ -37,6 +41,7 @@ NAME = "vision-worker"
 LOCK_ID = 0x60D5E4F
 REFRESH = 3.0  # seconds between checks for changed settings
 VIEWS_WANTED, VIEWS_NEEDED = 10, 4
+ONGOING_GAP = 5.0  # seconds between notes that an alert's cause still lasts
 VIEW_GAP = 0.4  # seconds between looks at the same person, so that the looks differ
 
 
@@ -112,56 +117,127 @@ def usable_view(track: Track, boxes: np.ndarray, width: int, height: int) -> boo
     return not others or float(overlap(track.box[None], np.stack(others)).max()) < 0.15
 
 
+def alert_picture(image: np.ndarray, boxes: list[np.ndarray]) -> bytes | None:
+    """The whole view, with an outline around those the alert is about."""
+    scale = min(1.0, 1280 / image.shape[1])
+    small = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    for box in boxes:
+        x1, y1, x2, y2 = (box * scale).round().astype(int).tolist()
+        cv2.rectangle(small, (x1, y1), (x2, y2), (243, 216, 165), 2)
+    ok, jpeg = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 85])
+    return jpeg.tobytes() if ok else None
+
+
 def _when(at: float) -> datetime:
     return datetime.fromtimestamp(at, UTC)
 
 
 class CameraAnalyser:
-    def __init__(self, camera_id: uuid.UUID, reid: bool, detect, describe) -> None:
+    def __init__(
+        self,
+        camera_id: uuid.UUID,
+        reid: bool,
+        detect,
+        describe,
+        kinds: Iterable[str] = ("person",),
+    ) -> None:
         self.camera_id, self.reid = camera_id, reid
-        self.detect, self.describe = detect, describe
-        self.tracker = Tracker()
-        self.following: dict[int, Following] = {}
+        self.detect, self.describe, self.kinds = detect, describe, tuple(kinds)
+        self.rules: list[RuleSpec] = []
+        self._start_over()
+
+    def _start_over(self) -> None:
+        # Parked vehicles come and go from the detector's view, so they are kept longer.
+        self.trackers = {k: Tracker(10.0 if k == "vehicle" else 2.0) for k in self.kinds}
+        self.following: dict[tuple[str, int], Following] = {}
+        self.engine = Engine()
+        self.engine.set_rules(self.rules)
+        self.noted: dict[uuid.UUID, float] = {}
+
+    def set_rules(self, rules: list[RuleSpec]) -> None:
+        self.rules = rules
+        self.engine.set_rules(rules)
 
     def process(self, db: Session, frame: Frame) -> None:
+        try:
+            self._process(db, frame)
+        except Exception:
+            # Nothing of this picture was stored. Forget it too, so that whoever is still
+            # there is recorded, and raises an alert, once storing works again.
+            self._start_over()
+            raise
+
+    def _process(self, db: Session, frame: Frame) -> None:
         height, width = frame.image.shape[:2]
-        seen, ended = self.tracker.update(self.detect(frame.image), frame.at)
-        boxes = [t.box for t in seen]
-        live = []
-        for track in seen:
-            state = self.following.get(track.id)
-            if state is None:
-                state = self._begin(db, track, frame.at)
-            if self.reid:
-                self._look(db, track, state, frame, boxes)
-            if frame.at - state.saved_at >= 2:
-                self._save(db, state, track.seen)
-            fractions = (track.box / (width, height, width, height)).round(4).tolist()
-            live.append({"box": fractions, "sighting_id": str(state.sighting_id)})
-        for track in ended:
-            self._finish(db, track)
+        found = self.detect(frame.image, self.kinds)
+        live, subjects, boxes_of = [], [], {}
+        for kind, tracker in self.trackers.items():
+            seen, ended = tracker.update(found[kind], frame.at)
+            boxes = [t.box for t in seen]
+            for track in seen:
+                state = self.following.get((kind, track.id))
+                if state is None:
+                    state = self._begin(db, kind, track, frame.at)
+                if self.reid and kind == "person":
+                    self._look(db, track, state, frame, boxes)
+                if frame.at - state.saved_at >= 2:
+                    self._save(db, state, track.seen)
+                x1, y1, x2, y2 = (track.box / (width, height, width, height)).round(4).tolist()
+                sighting = str(state.sighting_id)
+                live.append({"box": [x1, y1, x2, y2], "sighting_id": sighting, "kind": kind})
+                subjects.append(Subject(state.sighting_id, kind, ((x1 + x2) / 2, y2)))
+                boxes_of[state.sighting_id] = track.box
+            for track in ended:
+                self._finish(db, kind, track)
+        self._check_rules(db, frame, subjects, boxes_of)
         row = {"at": _when(frame.at), "boxes": live}
         statement = insert(LiveBoxes).values(camera_id=self.camera_id, **row)
         db.execute(statement.on_conflict_do_update(index_elements=["camera_id"], set_=row))
         db.commit()
 
+    def _check_rules(
+        self,
+        db: Session,
+        frame: Frame,
+        subjects: list[Subject],
+        boxes: dict[uuid.UUID, np.ndarray],
+    ) -> None:
+        fired, ongoing = self.engine.update(subjects, frame.at)
+        for hit in fired:
+            ids = [s.sighting_id for s in hit.subjects]
+            alert = alerts.raise_alert(
+                db,
+                hit.rule_id,
+                _when(frame.at),
+                ids,
+                lambda ids=ids: alert_picture(frame.image, [boxes[i] for i in ids]),
+            )
+            if alert:
+                log.info("rule applied", extra={"alert_id": str(alert.id), "times": alert.times})
+        for rule_id in ongoing:
+            if frame.at - self.noted.get(rule_id, 0) >= ONGOING_GAP:
+                alerts.still_applies(db, rule_id, _when(frame.at))
+                self.noted[rule_id] = frame.at
+
     def close(self, db: Session) -> None:
-        for track in self.tracker.tracks:
-            if track.id in self.following:
-                self._finish(db, track)
+        for kind, tracker in self.trackers.items():
+            for track in tracker.tracks:
+                if (kind, track.id) in self.following:
+                    self._finish(db, kind, track)
         db.query(LiveBoxes).filter_by(camera_id=self.camera_id).delete()
         db.commit()
 
-    def _begin(self, db: Session, track: Track, at: float) -> Following:
+    def _begin(self, db: Session, kind: str, track: Track, at: float) -> Following:
         sighting = Sighting(
             id=uuid.uuid4(),
             camera_id=self.camera_id,
+            kind=kind,
             started_at=_when(track.started),
             ended_at=_when(track.seen),
         )
         db.add(sighting)
         db.flush()
-        state = self.following[track.id] = Following(sighting.id, at)
+        state = self.following[kind, track.id] = Following(sighting.id, at)
         return state
 
     def _look(
@@ -214,8 +290,8 @@ class CameraAnalyser:
         db.execute(update(Sighting).where(Sighting.id == state.sighting_id).values(**values))
         state.saved_at = seen
 
-    def _finish(self, db: Session, track: Track) -> None:
-        state = self.following.pop(track.id)
+    def _finish(self, db: Session, kind: str, track: Track) -> None:
+        state = self.following.pop((kind, track.id))
         if self.reid and not state.known and len(state.vectors) >= 2:
             self._identify(db, state, track.seen)
         self._save(db, state, track.seen)
@@ -258,19 +334,31 @@ class Worker:
     def _refresh(self, db: Session) -> None:
         s = get_settings()
         wanted = {
-            camera.id: (camera.media_path, camera.site.reid_enabled)
+            camera.id: (
+                camera.media_path,
+                camera.site.reid_enabled,
+                (("person",) if camera.detect_people else ())
+                + (("vehicle",) if camera.detect_vehicles else ()),
+            )
             for camera in db.scalars(
                 select(Camera)
                 .join(Site)
-                .where(Camera.enabled, Camera.retired_at.is_(None), Camera.detect_people)
+                .where(
+                    Camera.enabled,
+                    Camera.retired_at.is_(None),
+                    Camera.detect_people | Camera.detect_vehicles,
+                )
             )
         }
         for camera_id, (reader, analyser) in list(self.cameras.items()):
-            if camera_id not in wanted or wanted[camera_id][1] != analyser.reid:
+            if camera_id not in wanted or wanted[camera_id][1:] != (
+                analyser.reid,
+                analyser.kinds,
+            ):
                 reader.stop()
                 analyser.close(db)
                 del self.cameras[camera_id]
-        for camera_id, (path, reid) in wanted.items():
+        for camera_id, (path, reid, kinds) in wanted.items():
             if camera_id in self.cameras:
                 continue
             address = s.media_rtsp_url.removeprefix("rtsp://")
@@ -279,8 +367,22 @@ class Worker:
             reader.start()
             self.cameras[camera_id] = (
                 reader,
-                CameraAnalyser(camera_id, reid, self.detect, self.describe),
+                CameraAnalyser(camera_id, reid, self.detect, self.describe, kinds),
             )
+        self._refresh_rules(db)
+
+    def _refresh_rules(self, db: Session) -> None:
+        rules: dict[uuid.UUID, list[RuleSpec]] = {c: [] for c in self.cameras}
+        query = (
+            select(Rule, Site.timezone)
+            .join(Camera, Camera.id == Rule.camera_id)
+            .join(Site, Site.id == Camera.site_id)
+            .where(Rule.enabled, Rule.kind != RuleKind.CAMERA_DOWN, Rule.camera_id.in_(rules))
+        )
+        for rule, timezone in db.execute(query):
+            rules[rule.camera_id].append(RuleSpec.of(rule, timezone))
+        for camera_id, (_, analyser) in self.cameras.items():
+            analyser.set_rules(rules[camera_id])
 
     def _report(self, db: Session, now: float) -> None:
         elapsed, self._reported = now - self._reported, now
@@ -305,11 +407,11 @@ class Worker:
         self.cameras.clear()
 
 
-def load_models() -> tuple[PersonDetector, AppearanceModel]:
+def load_models() -> tuple[Detector, AppearanceModel]:
     s = get_settings()
     folder = Path(s.models_dir)
     return (
-        PersonDetector(folder / f"{s.detector_model}.onnx", s.vision_device),
+        Detector(folder / f"{s.detector_model}.onnx", s.vision_device),
         AppearanceModel(folder / "youtureid.onnx", s.vision_device),
     )
 

@@ -1,8 +1,10 @@
 from alembic import context
 
+import godseye.alerts.models
 import godseye.audit.models
 import godseye.auth.models
 import godseye.cameras.models
+import godseye.incidents.models
 import godseye.people.models
 import godseye.sites.models
 import godseye.streams.models  # noqa: F401  (imports register the tables)

@@ -167,7 +167,9 @@ def test_people_and_roles(ui):
     guard = ui.open()
     ui.sign_in(guard, "guard")
     menu = guard.get_by_role("navigation", name="Main").get_by_role("listitem")
-    expect(menu).to_have_text(["Overview", "Live", "God's Eye", "Cameras", "Sites"])
+    expect(menu).to_have_text(
+        ["Overview", "Live", "Map", "Alerts", "Incidents", "God's Eye", "Cameras", "Sites"]
+    )
 
     page.get_by_role("link", name="Night guard").click()
     page.get_by_label("Can sign in").uncheck()
@@ -179,7 +181,7 @@ def test_people_and_roles(ui):
     auditor = ui.open()
     ui.sign_in(auditor, "auditor")
     menu = auditor.get_by_role("navigation", name="Main").get_by_role("listitem")
-    expect(menu).to_have_text(["Overview", "Cameras", "Sites", "Activity log"])
+    expect(menu).to_have_text(["Overview", "Map", "Cameras", "Sites", "Activity log"])
     auditor.get_by_role("link", name="Activity log").click()
     expect(auditor.get_by_role("cell", name="Changed a person")).to_be_visible()
     ui.shot(auditor, "activity")
@@ -288,6 +290,177 @@ def _person_id(world):
 
     world.db.expire_all()
     return world.db.query(Person).filter_by(number=1).one().id
+
+
+def test_rule_to_alert_to_incident(ui):
+    cv2 = pytest.importorskip("cv2", reason="needs the 'vision' extra")
+    import numpy as np
+
+    from godseye.alerts import service
+    from godseye.alerts.models import Rule
+    from godseye.core.db import utcnow
+
+    camera = ui.rig.add({"type": "file", "filename": "sample.mp4"})
+    page = ui.open()
+    ui.sign_in(page, "site_admin")
+    page.get_by_role("link", name="Alerts").click()
+    expect(page.get_by_text("There are no alert rules")).to_be_visible()
+    page.goto(f"{ui.base}/alerts/rules/new/?camera={camera}")
+    assert playing(page)
+
+    # Draw an area, change to a line, which starts over, and draw that.
+    drawing = page.locator(".draw svg")
+    box = drawing.bounding_box()
+
+    def click(x, y):
+        drawing.click(position={"x": box["width"] * x, "y": box["height"] * y})
+
+    for corner in ((0.3, 0.3), (0.7, 0.3), (0.6, 0.8)):
+        click(*corner)
+    expect(page.locator(".corners li")).to_have_count(3)
+    page.get_by_label("Raise an alert when").select_option("line")
+    expect(page.locator(".corners li")).to_have_count(0)
+    click(0.5, 0.25)
+    click(0.5, 0.75)
+    page.get_by_label("Direction").select_option("right")
+    page.get_by_label("Point 2, percent from the top").fill("80")
+    page.get_by_label("Name").fill("Over the fence")
+    page.get_by_label("How serious").select_option("high")
+    page.get_by_label("All day").uncheck()
+    ui.shot(page, "rule")
+    page.get_by_role("button", name="Add rule").click()
+    expect(page.get_by_text("crosses the line in the marked direction")).to_be_visible()
+    expect(page.get_by_text("from 22:00 to 06:00")).to_be_visible()
+    expect(page.get_by_text("not looking for people")).to_be_visible()
+    ui.shot(page, "rules")
+
+    db = ui.rig.world.db
+    db.expire_all()
+    rule = db.query(Rule).one()
+    [start, end] = rule.points
+    # The picture is 4:3 inside a 16:9 frame, so the middle stays the middle.
+    assert start == pytest.approx([0.5, 0.25], abs=0.01) and end == [start[0], 0.8]
+    page.get_by_role("link", name="Over the fence").click()
+    expect(page.locator(".corners li")).to_have_count(2)
+    page.get_by_role("button", name="Save changes").click()
+    expect(page.get_by_role("heading", name="Alert rules for Synthetic")).to_be_visible()
+    db.expire_all()
+    assert rule.points == [start, end] and rule.starts.hour == 22
+
+    picture = cv2.imencode(".jpg", np.full((240, 320, 3), (90, 120, 60), np.uint8))[1].tobytes()
+    for _ in range(3):
+        service.raise_alert(db, rule.id, utcnow(), picture=lambda: picture)
+    db.commit()
+
+    guard = ui.open()
+    ui.sign_in(guard, "operator")
+    menu = guard.get_by_role("navigation", name="Main")
+    expect(menu.locator(".count")).to_have_text("1 new")
+    menu.get_by_role("link", name="Alerts").click()
+    expect(guard.get_by_text("Happened 3 times")).to_be_visible()
+    ui.shot(guard, "alerts")
+    guard.get_by_role("link", name="Over the fence").click()
+    expect(guard.get_by_text("Nobody is looking at it yet")).to_be_visible()
+    until(lambda: guard.evaluate("() => document.querySelector('.still img').naturalWidth"))
+    ui.shot(guard, "alert")
+    guard.get_by_role("button", name="I am looking at it").click()
+    expect(guard.get_by_text("operator is looking at it")).to_be_visible()
+    expect(menu.locator(".count")).to_have_count(0)
+    guard.get_by_role("link", name="Make it an incident").click()
+    guard.get_by_role("link", name="Open a new incident").click()
+    guard.get_by_label("What happened").fill("Someone climbed the fence")
+    guard.get_by_role("button", name="Open incident").click()
+    expect(guard.get_by_role("heading", name="Incident 1")).to_be_visible()
+    guard.get_by_label("Note").fill("Sent the patrol")
+    guard.get_by_role("button", name="Add note").click()
+    expect(guard.locator(".story")).to_contain_text("Sent the patrol")
+    expect(guard.get_by_label("Note")).to_have_value("")
+    ui.shot(guard, "incident")
+
+    service.raise_alert(db, rule.id, utcnow())
+    db.commit()
+    guard.goto(f"{ui.base}/alerts/")
+    guard.get_by_role("link", name="Over the fence").click()
+    guard.get_by_role("link", name="Make it an incident").click()
+    guard.get_by_label("Someone climbed the fence").check()
+    guard.get_by_role("button", name="Add to this incident").click()
+    expect(guard.locator(".alerts li")).to_have_count(2)
+    guard.get_by_role("link", name="Close incident").click()
+    guard.get_by_label("How it ended").fill("It was the gardener")
+    guard.get_by_role("button", name="Close incident").click()
+    expect(guard.get_by_role("button", name="Open again")).to_be_visible()
+
+    service.raise_alert(db, rule.id, utcnow())
+    db.commit()
+    guard.goto(f"{ui.base}/alerts/")
+    guard.get_by_role("link", name="Over the fence").click()
+    guard.get_by_role("link", name="Close alert").click()
+    guard.get_by_label("A false alarm").check()
+    guard.get_by_role("button", name="Close alert").click()
+    expect(guard.get_by_text("Nothing needs attention.")).to_be_visible()
+    page.goto(f"{ui.base}/alerts/rules/")
+    expect(page.get_by_text("3 alerts, 1 false")).to_be_visible()
+    phone = ui.open(420, 850)
+    ui.sign_in(phone, "operator")
+    phone.goto(f"{ui.base}/alerts/?state=closed")
+    expect(phone.locator(".alerts li")).to_have_count(3)
+    ui.shot(phone, "alerts-phone")
+
+
+def test_map(ui, tmp_path):
+    cv2 = pytest.importorskip("cv2", reason="needs the 'vision' extra")
+    import numpy as np
+
+    from godseye.alerts import service
+    from godseye.alerts.models import Rule
+    from godseye.cameras.models import Camera
+    from godseye.core.db import utcnow
+
+    ui.rig.add({"type": "file", "filename": "sample.mp4"})
+    drawing = np.full((600, 900, 3), 255, np.uint8)
+    cv2.rectangle(drawing, (60, 60), (840, 540), (90, 90, 90), 6)
+    cv2.line(drawing, (450, 60), (450, 540), (90, 90, 90), 6)
+    cv2.imwrite(str(tmp_path / "plan.png"), drawing)
+    page = ui.open()
+    ui.sign_in(page, "org_admin")
+    page.get_by_role("link", name="Map").click()
+    page.get_by_role("link", name="Add a map").click()
+    page.get_by_label("Site").select_option(label="Main")
+    page.get_by_label("Name").fill("Ground floor")
+    page.get_by_label("Picture").set_input_files(tmp_path / "plan.png")
+    page.get_by_role("button", name="Add map").click()
+    expect(page.get_by_role("heading", name="Place cameras on Ground floor")).to_be_visible()
+    image = page.locator(".plan img")
+    until(lambda: image.evaluate("i => i.naturalWidth"))
+    size = image.bounding_box()
+    image.click(position={"x": size["width"] * 0.25, "y": size["height"] * 0.5})
+    expect(page.get_by_label("Percent from the left")).to_have_value(re.compile("^2[45]"))
+    page.get_by_role("button", name="Save place").click()
+    expect(page.get_by_text("Synthetic is placed.")).to_be_visible()
+
+    db = ui.rig.world.db
+    db.expire_all()
+    camera = db.query(Camera).one()
+    assert (camera.plan_x, camera.plan_y) == pytest.approx((0.25, 0.5), abs=0.01)
+    rule = Rule(camera=camera, name="Gate", kind="enter", severity="low", days=list(range(7)))
+    db.add(rule)
+    db.flush()
+    service.raise_alert(db, rule.id, utcnow())
+    db.commit()
+    viewer = ui.open()
+    ui.sign_in(viewer, "viewer")
+    viewer.get_by_role("link", name="Map").click()
+    expect(viewer.locator(".pin .count")).to_have_count(0)  # viewers are not told of alerts
+    page.get_by_role("link", name="Back to map").click()
+    expect(page.locator(".pin .count")).to_contain_text("1")
+    expect(page.locator(".pin")).to_contain_text("Online")
+    ui.shot(page, "map")
+    page.locator(".pin").click()
+    expect(page.get_by_role("heading", name="Synthetic")).to_be_visible()
+    page.goto(f"{ui.base}/map/")
+    page.get_by_role("link", name="Delete this map").click()
+    page.get_by_role("button", name="Delete map").click()
+    expect(page.get_by_text("No map yet.")).to_be_visible()
 
 
 def test_sign_in_cannot_redirect_elsewhere(ui):

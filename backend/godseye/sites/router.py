@@ -91,6 +91,7 @@ class SiteOut(_Out):
     authorized_networks: list[str]
     reid_enabled: bool
     reid_keep_hours: int
+    alert_keep_days: int
 
 
 class NetworksIn(BaseModel):

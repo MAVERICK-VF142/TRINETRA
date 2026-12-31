@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from godseye.alerts.service import forget_pictures_of
 from godseye.audit import service as audit
 from godseye.auth.deps import Principal, get_site, require
 from godseye.auth.permissions import Permission
@@ -293,6 +294,7 @@ def erase_person(
     person = _get_person(db, principal, person_id)
     service.lock_site(db, person.site_id)
     _audit(db, "person.erased", request, principal, person)
+    forget_pictures_of(db, person.id)
     db.delete(person)
     db.commit()
 
@@ -338,6 +340,7 @@ def set_reidentification(
 class Box(BaseModel):
     box: tuple[float, float, float, float]
     sighting_id: uuid.UUID
+    kind: str = "person"  # or "vehicle"
     # Only for those who may search people.
     person: PersonRef | None = None
 
@@ -353,10 +356,11 @@ def live_detections(
     principal: Principal = Depends(require(Permission.CAMERA_VIEW_LIVE)),
     db: Session = Depends(get_db),
 ):
-    """Where people are in the picture now. Empty if the worker is not looking."""
+    """Where people and vehicles are in the picture now. Empty if the worker is not looking."""
     camera = get_camera(db, principal, camera_id)
     live = db.get(LiveBoxes, camera.id)
-    if live is None or not camera.detect_people or live.at < utcnow() - timedelta(seconds=5):
+    looking = camera.detect_people or camera.detect_vehicles
+    if live is None or not looking or live.at < utcnow() - timedelta(seconds=5):
         return DetectionsOut(at=None, boxes=[])
     people = {}
     if principal.can(Permission.PERSON_SEARCH):

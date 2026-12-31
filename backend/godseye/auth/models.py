@@ -32,6 +32,8 @@ class User(IdMixin, CreatedMixin, Base):
     totp_secret_encrypted: Mapped[str | None]
     mfa_enabled: Mapped[bool] = mapped_column(default=False)
     totp_last_step: Mapped[int | None]
+    # Send emails about alerts of this severity and above. Empty: none.
+    alert_email: Mapped[str | None] = mapped_column(String(8))
     sites: Mapped[list[Site]] = relationship(secondary=user_sites)
 
 

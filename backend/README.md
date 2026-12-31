@@ -1,6 +1,6 @@
 # TRINETRA backend
 
-Sign-in with MFA, roles, users, organisations, sites, approved camera networks, an audit log, cameras, live streams, and following people between cameras.
+Sign-in with MFA, roles, users, organisations, sites, approved camera networks, an audit log, cameras, live streams, following people between cameras, alerts, incidents and site plans.
 See the [roadmap](../docs/IMPLEMENTATION_ROADMAP.md) for what is still missing.
 
 ## Quick start on Linux
@@ -51,6 +51,12 @@ uv sync --extra vision
 uv run godseye vision
 ```
 
+Alerts can also go out by email. Set the `GODSEYE_SMTP_` settings in `.env`, then run one more process:
+
+```bash
+uv run godseye mailer
+```
+
 Interactive API documentation is then at <http://127.0.0.1:8000/docs>. Production deployment is not covered yet.
 
 ## Test it
@@ -82,6 +88,16 @@ Cameras must be given by IP address. A `file` source plays a video from the medi
 4. Operators correct mistakes with `POST /api/v1/persons/{id}/merge` and `POST /api/v1/sightings/{id}/split`.
 
 How it works, how accurate it is and which licences apply: [AI engine](../docs/AI_ENGINE.md).
+
+## Alerts and incidents
+
+1. A site administrator adds rules to a camera with `POST /api/v1/cameras/{id}/rules`. The camera must be looking for what the rule watches.
+2. `GET /api/v1/alerts` lists what the rules noticed. Repeats join one alert.
+3. An operator takes it on with `POST /api/v1/alerts/{id}/handle`, then closes it as real or as a false alarm.
+4. If it matters, `POST /api/v1/incidents` opens an incident from it, which collects notes and further alerts.
+5. Each person chooses which alerts they get by email with `PUT /api/v1/alerts/email`.
+
+How each rule decides: [AI engine](../docs/AI_ENGINE.md#alert-rules).
 
 ## Good to know
 

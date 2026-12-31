@@ -8,9 +8,9 @@ Each phase ends with working, tested software. A phase is done when its exit che
 | 2. Backend foundation | Database, sign-in, MFA, roles, sites, audit log | Each role is tested against what it must not do | Done |
 | 3. Cameras and streams | Registration, ONVIF, encrypted credentials, health, playback tokens | A synthetic camera is registered, watched, unplugged and recovered in an automated test | Done |
 | 4. Live dashboard | Overview, camera grid, administration | An operator can do the daily work without the API | Done |
-| 5. AI detection and God's Eye | Workers, detection, tracking, person IDs across cameras | Published speed and matching accuracy; overload does not affect live video | Done for people; vehicles come with Phase 6 |
-| 6. Events and alerts | Rules, merging, routing, incidents | Repeated detections produce one alert | Next |
-| 7. Recording | Policies, retention, playback, export | Expired footage is shown to be deleted | Planned |
+| 5. AI detection and God's Eye | Workers, detection, tracking, person IDs across cameras | Published speed and matching accuracy; overload does not affect live video | Done |
+| 6. Events and alerts | Rules, merging, routing, incidents | Repeated detections produce one alert | Done |
+| 7. Recording | Policies, retention, playback, export | Expired footage is shown to be deleted | Next |
 | 8. Gateways | Offline operation, sync, gateway identity | A site is cut off, reconnected, and has no lost or duplicate events | Planned |
 | 9. Hardening | Security review, load and failure tests | No open high-severity findings | Planned |
 | 10. Production | Deployment, backup, upgrade, full guides | A clean machine is installed and restored using the guide alone | Planned |
@@ -21,10 +21,12 @@ Each phase ends with working, tested software. A phase is done when its exit che
 - **USB cameras** are supported in the code but have not been tried with a device.
 - **Hikvision, Dahua and Axis** addresses follow the published patterns and have not been tried on their hardware.
 
-### Left out of Phase 4
+### Left out of Phase 6
 
-The site map, because map images normally come from an outside service that would learn where the sites are. It will come
-with event locations in Phase 6.
+- **Blocked cameras, scene changes and unusual movement** have no rules yet. A camera that gives no picture does.
+- **Vehicles** are found, but accuracy on vehicles has not been measured, and they get no number between cameras.
+- **Email** was tested with a stand-in mail server, not a real one. There are no text messages or phone notifications.
+- **The site map** is a drawing that you upload. Map images from an outside service would tell it where the sites are.
 
 ## Order of work
 
