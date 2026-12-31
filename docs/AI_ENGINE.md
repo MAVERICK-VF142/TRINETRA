@@ -161,6 +161,20 @@ of sightings can be lost.
 
 Finding and reading a plate takes about 20 ms on the GTX 1650 and 88 ms on the processor of the same machine.
 
+### Recognising people among many
+
+Everybody known at a site is held in memory, with the latest 10 looks of each person on each camera. It is read again only when an operator, the second look or
+the deletion of old data changed who is who. Time to compare one person with all others, on the server with the GTX 1650:
+
+| Looks held | People | Time | Memory |
+|---|---|---|---|
+| 1,022 (demo site) | about 60 | 0.6 ms | about 5 MB |
+| 10,000 (made up) | 2,000 | 7 ms | 92 MB |
+| 50,000 (made up, the most that is held) | 10,000 | 38 ms | 461 MB |
+
+Before, every look was read from the database for each person. With 9,000 sightings that took 0.7 to 0.9 seconds, during which no camera was watched: 1.4 pictures
+a second for seven cameras. After the change it was 22.6. The seven cameras need about 35, so pictures are still skipped.
+
 ## Models and licences
 
 | Model | Published licence | Trained on |

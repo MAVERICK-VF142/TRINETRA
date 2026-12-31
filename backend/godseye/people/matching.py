@@ -26,6 +26,16 @@ def agreement(scores: list[float]) -> float:
     return float(np.mean(sorted(scores)[-3:]))
 
 
+def best_agreement(scores: np.ndarray, owner: np.ndarray, people: int) -> np.ndarray:
+    """``agreement`` for everybody at once. ``owner`` says whose each score is."""
+    order = np.lexsort((-scores, owner))
+    owner = owner[order]
+    place = np.arange(len(owner)) - np.searchsorted(owner, owner)
+    top = place < 3
+    total = np.bincount(owner[top], scores[order][top], minlength=people)
+    return total / np.maximum(np.bincount(owner[top], minlength=people), 1)
+
+
 def camera_looks(vectors: np.ndarray, cameras: list, people: list) -> dict:
     """What each camera adds to everybody it shows, through its light, colours and angle.
 

@@ -1,11 +1,18 @@
-"""Measure re-identification on EPFL's "terrace" sequence: 9 labelled people, 4 cameras.
+"""Measure re-identification on labelled footage from EPFL, each with 4 cameras.
 
     python scripts/evaluate_reid.py extract FOLDER --models MODELS --device cuda
     python scripts/evaluate_reid.py report FOLDER
 
-FOLDER holds c0.avi to c3.avi, gt_terrace1.txt and terrace-tsai-c*.xml from
-https://www.epfl.ch/labs/cvlab/data/data-pom-index-php/ . EPFL allows research use only, so the
-footage must not be added to this repository or shipped with the product.
+FOLDER holds c0.avi to c3.avi of one sequence from
+https://www.epfl.ch/labs/cvlab/data/data-pom-index-php/ and its labels. The name of the folder
+says which one it is:
+
+    terrace  gt_terrace1.txt and terrace-tsai-c*.xml
+    lab      gt_lab_6p.txt as gt.txt, and calibration-6p.txt as calibration.txt
+    passage  gt_passageway1.txt as gt.txt, and calibration-passageway.txt as calibration.txt
+
+EPFL allows research use only, so the footage must not be added to this repository or shipped
+with the product.
 """
 
 import argparse
@@ -18,8 +25,14 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "backend"))
 
-EVERY, FPS, GRID, CELL, ORIGIN = 3, 25, 30, 250, (-500, -1500)
+EVERY, FPS = 3, 25
 PERSON_HEIGHT = 1750  # millimetres
+# The grid that the labels use: cells, the corner of the first one, and the size of the whole.
+GRIDS = {
+    "terrace": ((30, 44), (-500, -1500), (7500, 11000)),
+    "lab": ((56, 56), (0, 0), (358, 360)),
+    "passage": ((40, 99), (0, 38.48), (155, 381)),
+}
 
 
 class Tsai:
@@ -52,29 +65,66 @@ class Tsai:
         )
 
 
+class Planes:
+    """The same from two homographies, which map the picture to the ground and to the height of
+    a head. For a camera at head height there is only the line on which all heads are."""
+
+    def __init__(self, path: Path, camera: int, width: int, height: int, scale: float) -> None:
+        self.scale, width, height = scale, width / scale, height / scale
+        part = re.split(r"# Camera \d+", path.read_text())[camera + 1]
+        ground, head = part.split("# Head plane")
+        rows = [line.split() for line in ground.splitlines() if re.match(r"\s*[-\d]", line)]
+        self.ground = np.array(rows, float).reshape(3, 3)
+        rows = [line.split() for line in head.splitlines()[1:] if re.match(r"\s*[-\d]", line)]
+        self.head = np.array(rows, float).reshape(3, 3) if len(rows) == 3 else None
+        self.line = height * float(rows[0][0]) / 100 if self.head is None else None
+        # The ground is on one side of the horizon, the side of the lower edge.
+        self.below = np.sign(self.ground[2] @ (width / 2, height, 1))
+
+    def __call__(self, x: float, y: float, z: float) -> np.ndarray | None:
+        point = np.linalg.solve(self.ground, (x, y, 1))
+        foot = np.array([*(point[:2] / point[2]), 1])
+        if np.sign(self.ground[2] @ foot) != self.below:
+            return None
+        if z == 0:
+            return foot[:2] * self.scale
+        if self.head is None:
+            return np.array([foot[0], self.line]) * self.scale
+        point = np.linalg.solve(self.head, (x, y, 1))
+        return point[:2] / point[2] * self.scale
+
+
 def labels(folder: Path) -> list[list[int]]:
-    lines = (folder / "gt_terrace1.txt").read_text().splitlines()[2:]
+    name = "gt_terrace1.txt" if folder.name == "terrace" else "gt.txt"
+    lines = (folder / name).read_text().splitlines()[2:]
     return [[int(p) for p in line.split()] for line in lines if line.strip()]
 
 
 def extract(folder: Path, models: Path, device: str, detector_name: str) -> None:
     import cv2
-
     from godseye.vision.models import AppearanceModel, Detector
     from godseye.vision.tracker import Tracker, overlap
 
     detect = Detector(models / f"{detector_name}.onnx", device)
     describe = AppearanceModel(models / "youtureid.onnx", device)
     truth = labels(folder)
+    grid, origin, area = GRIDS[folder.name]
     views, vectors, found, expected = [], [], 0, 0
     spent = {"detect": [], "describe": []}
     for camera in range(4):
         video = cv2.VideoCapture(str(folder / f"c{camera}.avi"))
-        project = Tsai(folder / f"terrace-tsai-c{camera}.xml", int(video.get(3)))
+        size = int(video.get(3)), int(video.get(4))
+        if folder.name == "terrace":
+            project = Tsai(folder / f"terrace-tsai-c{camera}.xml", size[0])
+        else:
+            # The passage was calibrated on pictures of twice the size of the published ones.
+            scale = 0.5 if folder.name == "passage" else 1
+            project = Planes(folder / "calibration.txt", camera, *size, scale)
         tracker, number = Tracker(), -1
         while video.grab():
             number += 1
-            labelled = number < len(truth) and number % 25 == 0
+            # -1 stands for no label in this picture.
+            labelled = number < len(truth) and any(cell != -1 for cell in truth[number])
             if number % EVERY and not labelled:
                 continue
             ok, frame = video.retrieve()
@@ -92,8 +142,8 @@ def extract(folder: Path, models: Path, device: str, detector_name: str) -> None
                 for person, cell in enumerate(truth[number]):
                     if cell < 0:
                         continue
-                    x = (cell % GRID + 0.5) * CELL + ORIGIN[0]
-                    y = (cell // GRID + 0.5) * CELL + ORIGIN[1]
+                    x = (cell % grid[0] + 0.5) * area[0] / grid[0] + origin[0]
+                    y = (cell // grid[0] + 0.5) * area[1] / grid[1] + origin[1]
                     foot, head = project(x, y, 0), project(x, y, PERSON_HEIGHT)
                     if foot is None or head is None:
                         continue

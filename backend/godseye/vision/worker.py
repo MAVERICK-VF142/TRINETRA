@@ -441,6 +441,8 @@ class Worker:
                 )
             )
         }
+        known = select(Site.id).where(Site.reid_enabled)
+        people.galleries.keep_only(set(db.scalars(known)))
         for camera_id, (reader, analyser) in list(self.cameras.items()):
             if camera_id not in wanted or wanted[camera_id][1:] != (
                 analyser.reid,

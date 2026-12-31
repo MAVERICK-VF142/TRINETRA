@@ -16,7 +16,7 @@ from godseye.cameras.models import Camera
 from godseye.core.db import utcnow
 from godseye.people.matching import agreement, keep_numbers, second_look
 from godseye.people.models import Person, Sighting
-from godseye.people.service import lock_site, new_person, unpack
+from godseye.people.service import changed, lock_site, new_person, unpack
 from godseye.sites.models import Site
 
 log = logging.getLogger(__name__)
@@ -129,6 +129,8 @@ def review(db: Session, site_id: uuid.UUID) -> int:
             score = agreement(alike[i, inside].tolist()) if inside.any() else None
             changes.append({"id": row.id, "person_id": owner[found[i]], "match_score": score})
     if changes:
+        changed(site)
+        db.flush()
         db.execute(update(Sighting), changes)
         db.execute(
             update(Sighting)

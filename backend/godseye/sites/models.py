@@ -43,6 +43,8 @@ class Site(IdMixin, CreatedMixin, Base):
     plates_enabled: Mapped[bool] = mapped_column(default=False)
     plates_keep_hours: Mapped[int] = mapped_column(default=24)
     last_person_number: Mapped[int] = mapped_column(default=0)
+    # Counts changes to who is who, so that what is held in memory is never out of date.
+    people_version: Mapped[int] = mapped_column(default=0)
     alert_keep_days: Mapped[int] = mapped_column(default=30)
     footage_keep_days: Mapped[int] = mapped_column(default=7)
     last_incident_number: Mapped[int] = mapped_column(default=0)
