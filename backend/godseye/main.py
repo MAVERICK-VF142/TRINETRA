@@ -17,6 +17,7 @@ from godseye.core import logging as app_logging
 from godseye.core.config import get_settings
 from godseye.core.db import get_db
 from godseye.core.errors import ApiError
+from godseye.core.gate import Gate
 from godseye.dashboard import Dashboard
 from godseye.footage.router import router as footage_router
 from godseye.gateways.router import router as gateways_router
@@ -94,8 +95,10 @@ class ReadOnly:
 
 def create_app() -> FastAPI:
     app_logging.configure(get_settings().log_level)
-    app = FastAPI(title="TRINETRA API", version="0.1.0")
+    shown = "/openapi.json" if get_settings().api_docs else None
+    app = FastAPI(title="TRINETRA API", version="0.1.0", openapi_url=shown)
     errors.install(app)
+    app.add_middleware(Gate)
     app.add_middleware(RequestContext)
     if get_settings().central_url:
         app.add_middleware(ReadOnly)

@@ -18,6 +18,7 @@ load_env() {
   . "$DATA/env"
   GODSEYE_MODELS_DIR="$DATA/models"
   GODSEYE_RECORDINGS_DIR="$DATA/recordings"
+  GODSEYE_API_DOCS=true
   GODSEYE_VISION_DEVICE=$([ "$(cat "$DATA/ai")" = vision-gpu ] && echo cuda || echo cpu)
   GODSEYE_WEB_DIR=$([ -f "$ROOT/web/out/index.html" ] && echo "$ROOT/web/out" || true)
   MTX_WEBRTCALLOWORIGINS="http://127.0.0.1:8000,http://localhost:8000"

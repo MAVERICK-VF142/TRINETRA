@@ -7,7 +7,7 @@ import time
 import uuid
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, joinedload
 
 from godseye.alerts import service as alerts
@@ -17,9 +17,10 @@ from godseye.auth.deps import principal_for_session
 from godseye.auth.permissions import Permission
 from godseye.cameras.models import Camera, CameraState, CameraStateChange, CameraStatus
 from godseye.cameras.sources import media_config
+from godseye.core.alone import run_alone
 from godseye.core.config import get_settings
 from godseye.core.crypto import DecryptionError
-from godseye.core.db import get_engine, new_session, utcnow
+from godseye.core.db import new_session, utcnow
 from godseye.core.errors import ApiError
 from godseye.gateways import service as gateway_service
 from godseye.gateways.models import Gateway
@@ -244,20 +245,19 @@ def run() -> None:
 
     app_logging.configure(get_settings().log_level)
     interval = get_settings().supervisor_interval_seconds
-    # One supervisor at a time. The lock is released if this process or its connection dies.
-    with get_engine().connect().execution_options(isolation_level="AUTOCOMMIT") as lock:
-        while not lock.scalar(text("SELECT pg_try_advisory_lock(:id)"), {"id": LOCK_ID}):
-            log.warning("another supervisor is running; waiting")
-            time.sleep(interval)
+
+    def begin():
         supervisor = Supervisor()
-        log.info("supervisor started")
-        while True:
+
+        def work() -> None:
             started = time.monotonic()
-            # Outside the try: losing the lock connection must stop this process.
-            lock.execute(text("SELECT 1"))
             try:
                 with new_session() as db:
                     supervisor.tick(db)
             except Exception:
                 log.exception("supervisor pass failed")
             time.sleep(max(0.5, interval - (time.monotonic() - started)))
+
+        return work, lambda: None
+
+    run_alone(NAME, LOCK_ID, begin)

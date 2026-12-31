@@ -246,7 +246,7 @@ def test_following_a_person(ui):
     page.get_by_role("link", name="Person 1").click()
     expect(page.get_by_role("heading", name="Person 1")).to_be_visible()
     expect(page.locator(".lane a")).to_have_count(3)
-    until(lambda: page.evaluate("() => document.querySelector('.sightings img').naturalWidth"))
+    until(lambda: page.evaluate("() => document.querySelector('.sightings img')?.naturalWidth"))
     ui.shot(page, "person")
     expect(page.get_by_role("link", name="Erase this person")).to_have_count(0)
 
@@ -371,7 +371,7 @@ def test_rule_to_alert_to_incident(ui):
     ui.shot(guard, "alerts")
     guard.get_by_role("link", name="Over the fence").click()
     expect(guard.get_by_text("Nobody is looking at it yet")).to_be_visible()
-    until(lambda: guard.evaluate("() => document.querySelector('.still img').naturalWidth"))
+    until(lambda: guard.evaluate("() => document.querySelector('.still img')?.naturalWidth"))
     ui.shot(guard, "alert")
     guard.get_by_role("button", name="I am looking at it").click()
     expect(guard.get_by_text("operator is looking at it")).to_be_visible()

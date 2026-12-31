@@ -47,7 +47,8 @@ def start_playback(
     if camera.retired_at or not camera.enabled:
         raise ApiError(409, "camera_disabled", "This camera is not enabled")
     if gateway := gateways.of_site(db, camera.site_id):
-        _bring_live(db, gateway, camera)
+        with gateways.waiting():
+            _bring_live(db, gateway, camera)
     token, expires = tokens.issue_playback(camera.media_path, principal.session.id)
     s = get_settings()
     return PlaybackOut(

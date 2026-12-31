@@ -18,8 +18,9 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from godseye.alerts.models import Alert, AlertState
+from godseye.core.alone import run_alone
 from godseye.core.config import get_settings
-from godseye.core.db import get_engine, new_session, utcnow
+from godseye.core.db import new_session, utcnow
 from godseye.footage import files
 from godseye.footage.models import Footage
 from godseye.gateways import config, rows
@@ -302,16 +303,14 @@ def run() -> None:
     except ValueError:
         raise SystemExit("Set GODSEYE_GATEWAY_KEY to the key shown at the centre") from None
     http = http_client()
-    with get_engine().connect().execution_options(isolation_level="AUTOCOMMIT") as lock:
-        while not lock.scalar(text("SELECT pg_try_advisory_lock(:id)"), {"id": LOCK_ID}):
-            log.warning("another gateway process is running; waiting")
-            time.sleep(5)
+
+    def begin():
         agent = Agent(http, gateway_id, new_session)
         agent.prepare()
         senders, wait = Senders(agent), INTERVAL
-        log.info("gateway started")
-        while True:
-            lock.execute(text("SELECT 1"))  # losing the lock must stop this process
+
+        def work() -> None:
+            nonlocal wait
             detail = {"connected": True}
             try:
                 more = agent.step()
@@ -333,3 +332,10 @@ def run() -> None:
                 db.execute(text("SET LOCAL synchronous_commit = off"))
                 db.commit()
             time.sleep(wait)
+
+        def end() -> None:
+            agent.live, agent.footage = set(), []
+
+        return work, end
+
+    run_alone(NAME, LOCK_ID, begin)

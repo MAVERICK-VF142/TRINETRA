@@ -25,8 +25,9 @@ from godseye.alerts import service as alerts
 from godseye.alerts.engine import Engine, RuleSpec, Subject
 from godseye.alerts.models import Rule, RuleKind
 from godseye.cameras.models import Camera
+from godseye.core.alone import run_alone
 from godseye.core.config import get_settings
-from godseye.core.db import get_engine, new_session, utcnow
+from godseye.core.db import new_session, utcnow
 from godseye.gateways.models import Gateway
 from godseye.people import service as people
 from godseye.people.models import LiveBoxes, Sighting
@@ -409,6 +410,12 @@ class Worker:
         self.analysed = 0
         db.merge(ServiceHeartbeat(name=NAME, seen_at=utcnow(), detail=detail))
 
+    def stop(self) -> None:
+        """Without the database: only let go of the streams."""
+        for reader, _ in self.cameras.values():
+            reader.stop()
+        self.cameras.clear()
+
     def close(self) -> None:
         with new_session() as db:
             for reader, analyser in self.cameras.values():
@@ -432,23 +439,20 @@ def run() -> None:
     app_logging.configure(get_settings().log_level)
     os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
     detect, describe = load_models()
-    with get_engine().connect().execution_options(isolation_level="AUTOCOMMIT") as lock:
-        while not lock.scalar(text("SELECT pg_try_advisory_lock(:id)"), {"id": LOCK_ID}):
-            log.warning("another vision worker is running; waiting")
-            time.sleep(5)
+
+    def begin():
         worker = Worker(detect, describe)
-        log.info("vision worker started")
-        checked = time.monotonic()
-        while True:
-            if time.monotonic() - checked > 5:
-                # Outside the try: losing the lock connection must stop this process.
-                lock.execute(text("SELECT 1"))
-                checked = time.monotonic()
+
+        def work() -> None:
             try:
                 busy = worker.step()
             except Exception:
                 log.exception("vision pass failed")
                 time.sleep(1)
-                continue
+                return
             if not busy:
                 time.sleep(0.01)
+
+        return work, worker.stop
+
+    run_alone(NAME, LOCK_ID, begin)

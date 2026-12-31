@@ -13,13 +13,14 @@ from collections.abc import Iterable
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, joinedload
 
 from godseye.alerts.models import Alert
 from godseye.cameras.models import Camera, RecordMode
+from godseye.core.alone import run_alone
 from godseye.core.config import get_settings
-from godseye.core.db import get_engine, new_session, utcnow
+from godseye.core.db import new_session, utcnow
 from godseye.footage import fetch, files
 from godseye.footage.models import Export, ExportState, Footage, Gone
 from godseye.sites.models import Site
@@ -306,14 +307,12 @@ def run() -> None:
     from godseye.core import logging as app_logging
 
     app_logging.configure(get_settings().log_level)
-    with get_engine().connect().execution_options(isolation_level="AUTOCOMMIT") as lock:
-        while not lock.scalar(text("SELECT pg_try_advisory_lock(:id)"), {"id": LOCK_ID}):
-            log.warning("another recorder is running; waiting")
-            time.sleep(5)
+
+    def begin():
         recorder = Recorder()
-        log.info("recorder started")
-        while True:
-            lock.execute(text("SELECT 1"))  # losing the lock must stop this process
+
+        def work() -> None:
+            nonlocal recorder
             try:
                 with new_session() as db:
                     recorder.step(db)
@@ -321,3 +320,7 @@ def run() -> None:
                 log.exception("recorder pass failed")
                 recorder = Recorder()  # what it remembered may not have been stored
             time.sleep(INTERVAL)
+
+        return work, lambda: None
+
+    run_alone(NAME, LOCK_ID, begin)

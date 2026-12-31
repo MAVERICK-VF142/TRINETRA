@@ -2,8 +2,11 @@
 
 import hashlib
 import secrets
+import threading
 import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 
 from sqlalchemy import delete, select, text
@@ -21,6 +24,20 @@ from godseye.streams.models import PlaybackSession
 SILENT = timedelta(seconds=20)
 ANSWER_WITHIN = 10.0
 WISH_LASTS = timedelta(seconds=45)
+
+
+# Waiting for another site takes up a worker. Enough must stay free for everything else.
+_WAITING = threading.BoundedSemaphore(16)
+
+
+@contextmanager
+def waiting() -> Iterator[None]:
+    if not _WAITING.acquire(blocking=False):
+        raise ApiError(503, "busy", "Too many requests are waiting for other sites. Try again")
+    try:
+        yield
+    finally:
+        _WAITING.release()
 
 
 def new_key(gateway: Gateway) -> str:
@@ -62,6 +79,11 @@ def ask(db: Session, gateway: Gateway, kind: str, **body) -> dict:
     """Have the gateway do this now, and wait for its answer. Commits."""
     if not connected(gateway):
         raise ApiError(409, "site_offline", "The site is not connected now. Try again later")
+    with waiting():
+        return _ask(db, gateway, kind, body)
+
+
+def _ask(db: Session, gateway: Gateway, kind: str, body: dict) -> dict:
     command = GatewayCommand(gateway_id=gateway.id, kind=kind, body=body)
     db.add(command)
     db.commit()

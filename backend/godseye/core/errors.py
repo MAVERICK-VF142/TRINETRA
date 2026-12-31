@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 log = logging.getLogger(__name__)
@@ -62,6 +62,21 @@ def install(app: FastAPI) -> None:
         log.info("integrity error", extra={"constraint": constraint})
         return JSONResponse(
             _body(request, "conflict", "Conflicts with an existing record"), status_code=409
+        )
+
+    @app.exception_handler(DataError)
+    async def _data(request: Request, exc: DataError):
+        # For example a zero character in a name, or a number that is out of range.
+        return JSONResponse(
+            _body(request, "invalid_value", "A value cannot be stored"), status_code=422
+        )
+
+    @app.exception_handler(OperationalError)
+    async def _database(request: Request, exc: OperationalError):
+        log.error("database unavailable", extra={"reason": type(exc.orig).__name__})
+        return JSONResponse(
+            _body(request, "database_unavailable", "The database is not reachable. Try again soon"),
+            status_code=503,
         )
 
     @app.exception_handler(Exception)

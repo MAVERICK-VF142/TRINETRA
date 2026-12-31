@@ -12,8 +12,8 @@ Each phase ends with working, tested software. A phase is done when its exit che
 | 6. Events and alerts | Rules, merging, routing, incidents | Repeated detections produce one alert | Done |
 | 7. Recording | Policies, retention, playback, export | Expired footage is shown to be deleted | Done |
 | 8. Gateways | Offline operation, sync, gateway identity | A site is cut off, reconnected, and has no lost or duplicate events | Done |
-| 9. Hardening | Security review, load and failure tests | No open high-severity findings | Next |
-| 10. Production | Deployment, backup, upgrade, full guides | A clean machine is installed and restored using the guide alone | Planned |
+| 9. Hardening | Security review, load and failure tests | No open high-severity findings | Done: see the [review](SECURITY_REVIEW.md) |
+| 10. Production | Deployment, backup, upgrade, full guides | A clean machine is installed and restored using the guide alone | Next |
 
 ### What Phase 3 has not proved
 

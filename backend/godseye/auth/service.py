@@ -1,5 +1,6 @@
 import hashlib
 import secrets
+import threading
 import time
 import uuid
 from datetime import timedelta
@@ -21,6 +22,8 @@ FAILURE_WINDOW = timedelta(minutes=15)
 # Tight for one address against one account; looser per account, so an attacker elsewhere
 # cannot trivially lock out its owner; and per address, against password spraying.
 MAX_FAILURES_PAIR, MAX_FAILURES_ACCOUNT, MAX_FAILURES_IP = 5, 50, 30
+# Each check takes tens of megabytes, and strangers can ask for one. More at once must wait.
+_HASHING = threading.BoundedSemaphore(4)
 SESSION_TOUCH_INTERVAL = timedelta(seconds=30)
 
 
@@ -36,12 +39,14 @@ def _dummy_hash() -> str:
 
 
 def hash_password(password: str) -> str:
-    return _hasher().hash(password)
+    with _HASHING:
+        return _hasher().hash(password)
 
 
 def verify_password(password_hash: str, password: str) -> bool:
     try:
-        return _hasher().verify(password_hash, password)
+        with _HASHING:
+            return _hasher().verify(password_hash, password)
     except (VerificationError, InvalidHashError):
         return False
 

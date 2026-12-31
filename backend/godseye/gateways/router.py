@@ -3,9 +3,11 @@ import json
 import shlex
 import uuid
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from anyio import CapacityLimiter, to_thread
 from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import AwareDatetime, BaseModel, ValidationError
@@ -23,7 +25,7 @@ from godseye.core.errors import ApiError, not_found
 from godseye.footage import files
 from godseye.footage.models import Footage
 from godseye.gateways import service
-from godseye.gateways.models import Gateway
+from godseye.gateways.models import Gateway, GatewayWish
 from godseye.sites.models import Site
 from godseye.streams import tokens
 
@@ -134,6 +136,11 @@ def _gateway_id(request: Request) -> uuid.UUID:
     raise ApiError(401, "unknown_gateway", "This gateway key is not valid")
 
 
+@lru_cache
+def _reports() -> CapacityLimiter:
+    return CapacityLimiter(8)
+
+
 class SyncIn(BaseModel):
     sequence: int
     last_command: int
@@ -155,7 +162,9 @@ async def _limited(request: Request, largest: int):
 
 
 @router.post("/gateway/v1/sync", include_in_schema=False)
-async def sync(request: Request, gateway_id: uuid.UUID = Depends(_gateway_id)):
+async def sync(request: Request):
+    # Apart from all others: requests that wait for a gateway must never keep it from reporting.
+    gateway_id = await to_thread.run_sync(_gateway_id, request, limiter=_reports())
     raw = b"".join([part async for part in _limited(request, LARGEST_SYNC)])
 
     def work() -> dict:
@@ -166,7 +175,7 @@ async def sync(request: Request, gateway_id: uuid.UUID = Depends(_gateway_id)):
         with new_session() as db:
             return service.sync(db, gateway_id, body)
 
-    return await run_in_threadpool(work)
+    return await to_thread.run_sync(work, limiter=_reports())
 
 
 @router.put("/gateway/v1/footage/{footage_id}", status_code=204, include_in_schema=False)
@@ -181,7 +190,9 @@ async def receive_footage(
                 select(Footage.size)
                 .join(Camera, Camera.id == Footage.camera_id)
                 .join(Gateway, Gateway.site_id == Camera.site_id)
+                .join(GatewayWish, GatewayWish.item_id == Footage.id)
                 .where(
+                    GatewayWish.kind == "footage",
                     Gateway.id == gateway_id,
                     Footage.id == footage_id,
                     Footage.at_site,
@@ -202,6 +213,10 @@ async def receive_footage(
                 await run_in_threadpool(f.write, part)
         if partial.stat().st_size < size:
             raise ApiError(422, "incomplete", "Part of the file is missing")
+        # Tools that read it later look at its content, and a playlist could name our own files.
+        with partial.open("rb") as f:
+            if f.read(8)[4:] != b"ftyp":
+                raise ApiError(422, "not_video", "That is not a recorded file")
         partial.rename(target)
     except ClientDisconnect:
         raise ApiError(422, "incomplete", "Part of the file is missing") from None

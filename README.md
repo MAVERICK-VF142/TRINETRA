@@ -63,8 +63,8 @@ More detail is in [Target architecture](docs/TARGET_ARCHITECTURE.md).
 | 6 | Events, alerts, incidents and the site map | Done: see [what is not covered](docs/IMPLEMENTATION_ROADMAP.md#left-out-of-phase-6) |
 | 7 | Recording and playback | Done: see [what is not covered](docs/IMPLEMENTATION_ROADMAP.md#left-out-of-phase-7) |
 | 8 | Gateways and multiple sites | Done: see [what is not covered](docs/IMPLEMENTATION_ROADMAP.md#left-out-of-phase-8) |
-| 9 | Security hardening | Planned |
-| 10 | Production deployment and full documentation | Planned |
+| 9 | Security hardening | Done: see the [review](docs/SECURITY_REVIEW.md) |
+| 10 | Production deployment and full documentation | Next |
 
 A part is marked done only when it is in the repository and its tests pass.
 

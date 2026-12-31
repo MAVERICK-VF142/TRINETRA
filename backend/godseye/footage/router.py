@@ -135,6 +135,7 @@ def footage_file(
     path = fetch.get(db, row) if row else None
     if path is None:
         raise not_found("Footage")
+    db.commit()  # gives the connection back before the file is sent
     return FileResponse(path, media_type="video/mp4")
 
 

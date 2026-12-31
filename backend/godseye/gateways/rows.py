@@ -5,6 +5,7 @@ twice, or after a long time without a connection, gives the same result."""
 
 import base64
 import logging
+import math
 import uuid
 from datetime import datetime
 from typing import Any
@@ -111,6 +112,8 @@ def _decode(model: type, values: dict) -> dict:
     out = {}
     for name, value in values.items():
         column = model.__table__.c[name]
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError("not a number that can be shown")
         if value is not None:
             if isinstance(column.type, Uuid):
                 value = uuid.UUID(value)

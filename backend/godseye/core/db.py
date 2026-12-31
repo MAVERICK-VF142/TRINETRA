@@ -36,7 +36,9 @@ class CreatedMixin:
 
 @lru_cache
 def get_engine() -> Engine:
-    return create_engine(get_settings().database_url.get_secret_value(), pool_pre_ping=True)
+    # Enough for every request that is let in (see gate.py), and for the reports of gateways.
+    url = get_settings().database_url.get_secret_value()
+    return create_engine(url, pool_pre_ping=True, pool_size=10, max_overflow=40)
 
 
 @lru_cache

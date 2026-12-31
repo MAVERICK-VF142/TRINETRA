@@ -23,7 +23,7 @@ def test_health(world):
 def test_every_api_route_requires_sign_in(world):
     client = world.client()
     checked = 0
-    for path, methods in client.get("/openapi.json").json()["paths"].items():
+    for path, methods in world.app.openapi()["paths"].items():
         if not path.startswith("/api/") or path == "/api/v1/auth/login":
             continue
         for method in methods:

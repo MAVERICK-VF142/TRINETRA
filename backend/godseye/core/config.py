@@ -76,6 +76,8 @@ class Settings(BaseSettings):
     # Address of the dashboard, for links in emails.
     public_url: str = "http://127.0.0.1:8000"
 
+    # Interactive API pages at /docs. They load scripts from an outside server.
+    api_docs: bool = False
     # Folder with the built dashboard. Empty: serve the API only.
     web_dir: str = ""
 

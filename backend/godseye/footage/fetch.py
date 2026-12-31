@@ -45,6 +45,13 @@ def get(db: Session, row: Footage) -> Path | None:
         return path if path.is_file() else None
     if not get_settings().recordings_dir:
         raise ApiError(409, "no_recording", "This installation has no folder for recordings")
+    if _here(row):
+        return place(row)
+    with gateways.waiting():
+        return _wait(db, row)
+
+
+def _wait(db: Session, row: Footage) -> Path | None:
     deadline = time.monotonic() + WAIT
     while not _here(row):
         gateway = gateways.of_site(db, row.camera.site_id)
