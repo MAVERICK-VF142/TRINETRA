@@ -22,8 +22,9 @@ galleries = Galleries()
 
 
 def lock_site(db: Session, site_id: uuid.UUID) -> Site:
-    """Matching and corrections at one site happen one at a time."""
-    query = select(Site).where(Site.id == site_id).with_for_update()
+    """Matching and corrections at one site happen one at a time. Rows that only refer to the
+    site, such as a new alert, need not wait."""
+    query = select(Site).where(Site.id == site_id).with_for_update(key_share=True)
     return db.scalars(query, execution_options={"populate_existing": True}).one()
 
 

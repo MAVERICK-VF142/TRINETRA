@@ -1,5 +1,7 @@
+import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
 import numpy as np
@@ -8,9 +10,12 @@ import pytest
 pytest.importorskip("cv2", reason="needs the 'vision' extra")
 
 from test_media import rig, until  # noqa: E402, F401
+from test_people import look, site  # noqa: E402, F401
 
 from godseye.alerts.models import Alert  # noqa: E402
 from godseye.cameras.models import Camera  # noqa: E402
+from godseye.core.db import new_session, utcnow  # noqa: E402
+from godseye.people import service as people  # noqa: E402
 from godseye.people.models import LiveBoxes, Person, Sighting  # noqa: E402
 from godseye.streams.models import ServiceHeartbeat  # noqa: E402
 from godseye.vision.tracker import Tracker  # noqa: E402
@@ -223,3 +228,54 @@ def test_a_covered_camera_raises_an_alert_without_any_detection(world):
     [alert] = world.db.query(Alert).all()
     assert (alert.kind, alert.times) == ("tamper", 1)
     assert "covered" in alert.detail and alert.picture
+
+
+def cameras_with(*analysers):
+    """A worker whose cameras each have one picture waiting."""
+    worker = Worker(None, None)
+    worker._refreshed = time.monotonic()  # settings are not looked up again
+    picture = Frame(np.zeros((100, 100, 3), np.uint8), time.time())
+    for analyser in analysers:
+        reader = mock.Mock()
+        reader.take.side_effect = [picture, None]
+        worker.cameras[uuid.uuid4()] = reader, analyser
+    return worker
+
+
+def test_cameras_are_looked_at_side_by_side(world):
+    both = threading.Barrier(2, timeout=10)
+    analyser = mock.Mock()
+    analyser.process.side_effect = lambda db, frame: both.wait()  # fails if one waits for the other
+    worker = cameras_with(analyser, analyser)
+    assert worker.step() is True and worker.analysed == 2
+    assert worker.step() is False
+
+
+def test_one_broken_camera_does_not_keep_the_others_from_being_seen(world):
+    broken, fine = mock.Mock(), mock.Mock()
+    broken.process.side_effect = RuntimeError("no such picture")
+    with pytest.raises(RuntimeError, match="no such picture"):
+        cameras_with(broken, fine).step()
+    fine.process.assert_called_once()
+
+
+def test_two_cameras_that_see_a_new_person_at_once_agree(site):  # noqa: F811
+    """Both write their own sighting first and then need the site, as in real work."""
+    ready = threading.Barrier(2, timeout=10)
+
+    def one(camera_id, noise):
+        with new_session() as db:
+            sighting = Sighting(
+                id=uuid.uuid4(), camera_id=camera_id, started_at=utcnow(), ended_at=utcnow()
+            )
+            db.add(sighting)
+            db.flush()
+            ready.wait()
+            number = people.identify(db, sighting, look(1, noise)).number
+            db.commit()
+            return number
+
+    with ThreadPoolExecutor(2) as pool:
+        for _ in range(5):
+            cameras = (site.gate.id, 0.1), (site.yard.id, 0.2)
+            assert list(pool.map(lambda c: one(*c), cameras)) == [1, 1]

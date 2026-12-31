@@ -11,6 +11,7 @@ import time
 import uuid
 from collections import deque
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -387,6 +388,11 @@ class Worker:
         self.read = read
         self.detect, self.describe = detect, describe
         self.cameras: dict[uuid.UUID, tuple[Reader, CameraAnalyser]] = {}
+        # Cameras are looked at side by side: most of the time goes to waiting for the graphics
+        # card and the database. On the processor the networks use every core by themselves.
+        cores = os.cpu_count() or 2
+        side_by_side = 2 if get_settings().vision_device == "cpu" else max(2, min(cores // 2, 6))
+        self.pool = ThreadPoolExecutor(side_by_side, thread_name_prefix="camera")
         self.times: deque[float] = deque(maxlen=200)
         self.analysed = 0
         self._refreshed = self._pruned = float("-inf")
@@ -405,18 +411,24 @@ class Worker:
                 self._report(db, now)
                 db.commit()
             self._refreshed = now
-        busy = False
-        for reader, analyser in list(self.cameras.values()):
-            frame = reader.take()
-            if frame is None:
-                continue
-            busy = True
-            started = time.perf_counter()
-            with new_session() as db:
-                analyser.process(db, frame)
-            self.times.append(time.perf_counter() - started)
+        due = [(a, f) for r, a in self.cameras.values() if (f := r.take()) is not None]
+        # All are finished before anything else happens, so a camera is never looked at twice at
+        # once, and settings do not change under one.
+        looks = [self.pool.submit(self._look_at, analyser, frame) for analyser, frame in due]
+        wait(looks)
+        for look in looks:
+            if (error := look.exception()) is not None:
+                raise error
+            self.times.append(look.result())
             self.analysed += 1
-        return busy
+        return bool(due)
+
+    @staticmethod
+    def _look_at(analyser: CameraAnalyser, frame: Frame) -> float:
+        started = time.perf_counter()
+        with new_session() as db:
+            analyser.process(db, frame)
+        return time.perf_counter() - started
 
     def _refresh(self, db: Session) -> None:
         s = get_settings()
@@ -507,6 +519,7 @@ class Worker:
         for reader, _ in self.cameras.values():
             reader.stop()
         self.cameras.clear()
+        self.pool.shutdown(wait=False)
 
     def close(self) -> None:
         with new_session() as db:
@@ -514,6 +527,7 @@ class Worker:
                 reader.stop()
                 analyser.close(db)
         self.cameras.clear()
+        self.pool.shutdown()
 
 
 def load_models() -> tuple[Detector, AppearanceModel, PlateReader | None]:
