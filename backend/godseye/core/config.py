@@ -54,6 +54,12 @@ class Settings(BaseSettings):
     vision_device: Literal["cpu", "cuda"] = "cpu"
     vision_fps: float = 5.0  # pictures examined per second and camera
 
+    # Where the media server writes footage. The recorder and the backend need the same folder.
+    # Empty: recording is not available.
+    recordings_dir: str = ""
+    # When less than this is free, the oldest footage is deleted early.
+    recordings_min_free_gb: float = 10.0
+
     # Emails about alerts. Without a mail server, alerts appear in the dashboard only.
     smtp_host: str = ""
     smtp_port: int = 587

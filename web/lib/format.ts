@@ -101,3 +101,16 @@ export function alertState(a: Alert): string {
   if (a.state === "handling") return `${a.handler} is looking at it`;
   return a.outcome === "real" ? "Closed: it was real" : "Closed: false alarm";
 }
+
+export const bytes = (n: number) =>
+  n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`;
+
+/** Where to watch the recording of a moment, starting a little before it. */
+export const recordingAt = (camera: string, iso: string, before = 10) =>
+  `/recordings/?camera=${camera}&at=${encodeURIComponent(new Date(Date.parse(iso) - before * 1000).toISOString())}`;
+
+/** For <input type="datetime-local">, in the viewer's own time. */
+export function localInput(ms: number): string {
+  const d = new Date(ms);
+  return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+}

@@ -17,6 +17,12 @@ class SourceType(StrEnum):
     FILE = "file"
 
 
+class RecordMode(StrEnum):
+    OFF = "off"
+    ALERTS = "alerts"  # recorded all the time, but only what surrounds an alert is kept
+    ALWAYS = "always"
+
+
 class CameraState(StrEnum):
     PENDING = "pending"  # registered, not yet seen by the supervisor
     CONNECTING = "connecting"
@@ -63,6 +69,7 @@ class Camera(IdMixin, CreatedMixin, Base):
     enabled: Mapped[bool] = mapped_column(default=True)
     detect_people: Mapped[bool] = mapped_column(default=False)
     detect_vehicles: Mapped[bool] = mapped_column(default=False)
+    record_mode: Mapped[RecordMode] = mapped_column(String(8), default=RecordMode.OFF)
     # Where it stands on a site plan, as fractions of the drawing.
     plan_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("site_plans.id", ondelete="SET NULL"), index=True

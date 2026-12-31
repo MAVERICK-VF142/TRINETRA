@@ -45,13 +45,17 @@ so adding a camera to a new network always involves a second level of authority.
 - **Re-identification is limited.** Person IDs are numbers, not names. They work within one site, are off until an organisation
   administrator turns them on, expire automatically, and every search is logged. There is no facial recognition.
 - **Appearance data is personal data.** It can single a person out even without a name, so it is protected and deleted like footage.
-- **Limited retention.** Every recording has a deletion date. Indefinite retention is not an option.
+- **Limited retention.** Footage is kept for 7 days unless the site sets another limit, up to a year. Indefinite retention is not an
+  option. Each site's page shows what was deleted, when and why.
+- **Exports leave these limits.** Only administrators can save footage as a file, they must give a reason, and it is logged. The
+  file on the server is deleted after 7 days, or together with its incident. Nobody can delete copies that were downloaded.
+- **Erasing a person does not erase footage.** It removes their number, looks and pictures. Recordings stay until they expire.
 - **People review, software suggests.** AI output is never presented as proof of wrongdoing.
 - **Alert pictures expire.** An alert keeps one picture, which can show bystanders. Alerts are deleted after 30 days unless the site
   sets another limit, up to a year. Those in an incident stay while it is open, and then for the same time. Erasing a person also
   removes the alert pictures known to show them, but not ones where they were not recognised.
 - **Emails carry no pictures**, only the rule, camera, site, time and a link that needs signing in.
-- **Visible monitoring.** Operators should put up notices where cameras record. The interface will show when a camera is being recorded.
+- **Visible monitoring.** Operators should put up notices where cameras record. The interface shows which cameras are recording.
 - **Accountable viewing.** Live viewing, playback and export are logged.
 
 ## Indian law

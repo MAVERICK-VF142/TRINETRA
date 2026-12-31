@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { AlertList } from "@/components/alerts";
+import { SavedList } from "@/components/saved";
 import { Field, Form, Loaded, Page, Problem } from "@/components/ui";
-import { api, type ApiError, type IncidentDetail, useApi } from "@/lib/api";
+import { api, type ApiError, type Export, type IncidentDetail, useApi } from "@/lib/api";
 import { when } from "@/lib/format";
 
 const DID = { opened: "opened the incident", note: "wrote", alert: "added an alert", closed: "closed the incident", reopened: "opened it again" };
@@ -13,6 +14,7 @@ const DID = { opened: "opened the incident", note: "wrote", alert: "added an ale
 export default function IncidentPage() {
   const id = useSearchParams().get("id");
   const incident = useApi<IncidentDetail>(id && `/incidents/${id}`, 10000);
+  const saved = useApi<Export[]>(id && `/exports?incident_id=${id}`, 10000);
   const [error, setError] = useState<ApiError | null>(null);
   const i = incident.data;
   const reopen = async () => {
@@ -52,6 +54,7 @@ export default function IncidentPage() {
                 <Field label="Note" hint="Notes cannot be changed later."><textarea name="text" rows={3} required maxLength={5000} /></Field>
               </Form>
             )}
+            {!!saved.data?.length && <><h2>Saved footage</h2><SavedList exports={saved.data} /></>}
             <h2>Alerts</h2>
             {one.evidence.length ? <AlertList alerts={one.evidence} /> : <p>None. Open an alert and choose Make it an incident to add it here.</p>}
           </>

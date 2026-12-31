@@ -198,3 +198,11 @@ form.wide > :not(.draw-field) { max-width: 34rem; }
   .alerts li { grid-template-columns: 7rem minmax(0, 1fr); }
   .alerts li > :last-child { grid-column: 2; }
 }
+
+.day { position: relative; height: 3.5rem; background: repeating-linear-gradient(135deg, var(--panel) 0 6px, transparent 6px 12px); cursor: pointer; }
+.day i { position: absolute; top: 0; bottom: 0; min-width: 2px; background: var(--good); }
+.day a { position: absolute; top: -0.35rem; width: 0.8rem; height: 0.8rem; margin-left: -0.4rem; background: var(--bad); border: 2px solid var(--ground); }
+.day .now { position: absolute; top: -0.35rem; bottom: -0.35rem; width: 3px; margin-left: -1px; background: #fff; pointer-events: none; }
+form.inline { display: flex; flex-wrap: wrap; align-items: end; max-width: none; margin: 1.25rem 0; }
+form.inline .field { width: auto; }
+.hash { font-family: ui-monospace, monospace; font-size: 0.875rem; overflow-wrap: anywhere; }

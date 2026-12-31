@@ -18,6 +18,8 @@ export interface Camera {
   enabled: boolean;
   detect_people: boolean;
   detect_vehicles: boolean;
+  record_mode: "off" | "alerts" | "always";
+  recording: boolean;
   state: CameraState;
   state_detail: string | null;
   state_since: string | null;
@@ -35,6 +37,7 @@ export interface Site {
   reid_enabled: boolean;
   reid_keep_hours: number;
   alert_keep_days: number;
+  footage_keep_days: number;
 }
 export interface Location {
   id: string;
@@ -57,7 +60,7 @@ export interface User {
 }
 export interface Me { user: User; permissions: string[] }
 export interface Overview { cameras: number; sites: number; by_state: Partial<Record<CameraState, number>> }
-export interface Service { name: string; alive: boolean; seen_at: string; detail: Record<string, string> }
+export interface Service { name: string; alive: boolean; seen_at: string; detail: Record<string, string | number | boolean | null> }
 export interface Timeline {
   start: string;
   end: string;
@@ -155,6 +158,32 @@ export interface IncidentDetail extends Incident {
   evidence: Alert[];
 }
 export interface Plan { id: string; site_id: string; name: string; cameras: { camera_id: string; x: number; y: number }[] }
+export interface Span { start: string; end: string }
+export interface Export {
+  id: string;
+  camera_id: string;
+  camera_name: string;
+  incident_id: string | null;
+  author: string;
+  created_at: string;
+  starts_at: string;
+  ends_at: string;
+  reason: string;
+  state: "waiting" | "ready" | "failed";
+  detail: string | null;
+  sha256: string | null;
+  size: number | null;
+  deleted_after: string | null;
+}
+export interface Deleted {
+  day: string;
+  camera_name: string;
+  because: "expired" | "no_alert" | "space" | "missing";
+  files: number;
+  size: number;
+  oldest: string;
+  newest: string;
+}
 export interface AuditEntry {
   id: number;
   at: string;

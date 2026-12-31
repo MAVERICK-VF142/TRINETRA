@@ -19,14 +19,17 @@ from godseye.cameras.models import (
     CameraGroup,
     CameraState,
     CameraStateChange,
+    RecordMode,
     SourceType,
     camera_group_members,
 )
 from godseye.cameras.onvif import OnvifClient, discover
 from godseye.cameras.service import get_camera
 from godseye.core import crypto
+from godseye.core.config import get_settings
 from godseye.core.db import get_db, utcnow
 from godseye.core.errors import ApiError, not_found
+from godseye.footage.models import Footage
 from godseye.sites.models import Location, Site
 from godseye.streams.supervisor import heartbeat_limit
 
@@ -35,6 +38,7 @@ router = APIRouter(prefix="/api/v1", tags=["cameras"])
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Host = Annotated[str, StringConstraints(strip_whitespace=True, max_length=45)]
 Port = Annotated[int, Field(ge=1, le=65535)]
+RECORDING_SEEN = timedelta(seconds=45)
 Transport = Literal["tcp", "udp", "automatic"]
 
 
@@ -95,6 +99,7 @@ class CameraIn(BaseModel):
     enabled: bool = True
     detect_people: bool = False
     detect_vehicles: bool = False
+    record_mode: RecordMode = RecordMode.OFF
     source: Source
 
 
@@ -104,6 +109,7 @@ class CameraPatch(BaseModel):
     enabled: bool | None = None
     detect_people: bool | None = None
     detect_vehicles: bool | None = None
+    record_mode: RecordMode | None = None
     source: Source | None = None
 
 
@@ -121,6 +127,8 @@ class CameraOut(BaseModel):
     enabled: bool
     detect_people: bool
     detect_vehicles: bool
+    record_mode: RecordMode
+    recording: bool  # footage is arriving right now
     created_at: datetime
     state: CameraState
     state_detail: str | None
@@ -129,7 +137,21 @@ class CameraOut(BaseModel):
     tracks: list[dict[str, Any]]
 
     @classmethod
-    def of(cls, camera: Camera, principal: Principal) -> "CameraOut":
+    def of(cls, db: Session, camera: Camera, principal: Principal) -> "CameraOut":
+        return cls.rows(db, [camera], principal)[0]
+
+    @classmethod
+    def rows(cls, db: Session, cameras: list[Camera], principal: Principal) -> list["CameraOut"]:
+        fresh = select(Footage.camera_id).where(
+            Footage.camera_id.in_([c.id for c in cameras]),
+            Footage.deleted_at.is_(None),
+            Footage.ended_at > utcnow() - RECORDING_SEEN,
+        )
+        recording = set(db.scalars(fresh.distinct()))
+        return [cls._of(c, principal, c.id in recording) for c in cameras]
+
+    @classmethod
+    def _of(cls, camera: Camera, principal: Principal, recording: bool) -> "CameraOut":
         status = camera.status
         state = current_state(camera)
         observed = status is not None and state == status.state
@@ -146,6 +168,8 @@ class CameraOut(BaseModel):
             enabled=camera.enabled,
             detect_people=camera.detect_people,
             detect_vehicles=camera.detect_vehicles,
+            record_mode=camera.record_mode,
+            recording=recording,
             created_at=camera.created_at,
             state=state,
             state_detail=status.detail if observed else None,
@@ -213,6 +237,12 @@ def _set_source(camera: Camera, source: Source, site: Site) -> None:
     )
 
 
+def _check_recording(mode: RecordMode) -> RecordMode:
+    if mode != RecordMode.OFF and not get_settings().recordings_dir:
+        raise ApiError(409, "no_recording", "This installation has no folder for recordings")
+    return mode
+
+
 def _note_disabled(db: Session, camera: Camera) -> None:
     now = utcnow()
     db.add(CameraStateChange(camera_id=camera.id, at=now, state=CameraState.DISABLED))
@@ -273,7 +303,7 @@ def list_cameras(
         query = query.where(Camera.id.in_(members))
     if not include_retired:
         query = query.where(Camera.retired_at.is_(None))
-    return [CameraOut.of(c, principal) for c in db.scalars(query)]
+    return CameraOut.rows(db, list(db.scalars(query)), principal)
 
 
 @router.post("/cameras", response_model=CameraOut, status_code=201)
@@ -293,6 +323,7 @@ def create_camera(
         enabled=body.enabled,
         detect_people=body.detect_people,
         detect_vehicles=body.detect_vehicles,
+        record_mode=_check_recording(body.record_mode),
     )
     _set_source(camera, body.source, site)
     db.add(camera)
@@ -300,7 +331,7 @@ def create_camera(
     details = {"name": camera.name, "source_type": body.source.type}
     _audit(db, "camera.created", request, principal, camera, details)
     db.commit()
-    return CameraOut.of(camera, principal)
+    return CameraOut.of(db, camera, principal)
 
 
 class OverviewOut(BaseModel):
@@ -376,7 +407,7 @@ def read_camera(
     principal: Principal = Depends(require(Permission.CAMERA_READ)),
     db: Session = Depends(get_db),
 ):
-    return CameraOut.of(get_camera(db, principal, camera_id), principal)
+    return CameraOut.of(db, get_camera(db, principal, camera_id), principal)
 
 
 @router.patch("/cameras/{camera_id}", response_model=CameraOut)
@@ -404,6 +435,8 @@ def update_camera(
         camera.detect_people = body.detect_people
     if body.detect_vehicles is not None:
         camera.detect_vehicles = body.detect_vehicles
+    if body.record_mode is not None:
+        camera.record_mode = _check_recording(body.record_mode)
     if body.source:
         _set_source(camera, body.source, camera.site)
     details = body.model_dump(mode="json", exclude_unset=True, exclude={"source"})
@@ -412,7 +445,7 @@ def update_camera(
     db.flush()
     _audit(db, "camera.updated", request, principal, camera, details)
     db.commit()
-    return CameraOut.of(camera, principal)
+    return CameraOut.of(db, camera, principal)
 
 
 @router.delete("/cameras/{camera_id}", status_code=204)

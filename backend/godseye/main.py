@@ -17,6 +17,7 @@ from godseye.core.config import get_settings
 from godseye.core.db import get_db
 from godseye.core.errors import ApiError
 from godseye.dashboard import Dashboard
+from godseye.footage.router import router as footage_router
 from godseye.incidents.router import router as incidents_router
 from godseye.people.router import router as people_router
 from godseye.sites.plans import router as plans_router
@@ -82,6 +83,7 @@ def create_app() -> FastAPI:
         plans_router,
         alerts_router,
         incidents_router,
+        footage_router,
         streams_router,
         audit_router,
     )

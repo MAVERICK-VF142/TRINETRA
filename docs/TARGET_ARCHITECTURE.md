@@ -13,6 +13,7 @@ scale or keep running by itself.
 | Stream supervisor | Keeps the media server in step with the camera list and records camera health | Each gateway |
 | MediaMTX | Pulls camera streams, serves WebRTC and HLS, writes recordings | Each gateway |
 | AI worker | Reads frames, detects, tracks, sends events | At the site or on a GPU machine |
+| Recorder | Lists footage, deletes it on time and prepares exports | Same machine as MediaMTX |
 | Mailer | Sends alerts by email, and tries again when the mail server is down | Central |
 | Command centre | The web interface | Central |
 | PostgreSQL | System of record | Central |
@@ -65,6 +66,18 @@ We tried this contract against MediaMTX 1.23.0 with a synthetic camera. Three re
 - **Access is checked once, when a viewer connects.** Someone whose access is removed would keep watching, so the backend records each viewer and the supervisor disconnects those who lose access.
 - **The API hides stored passwords**, so the supervisor cannot compare them. It re-applies settings when it starts. Re-applying identical settings did not interrupt the stream.
 - **A path's `online` field stays true when the camera is unreachable.** Health uses `ready` and whether bytes are still arriving.
+
+## Recording
+
+- MediaMTX writes each camera's stream, unchanged, to files of 30 seconds. File names are the time they start.
+- The recorder lists the files in the database. When their time is over it deletes the file first and only then marks it as deleted.
+  The mark stays for 90 days as a record of what was deleted, when and why.
+- MediaMTX has its own limit, one day longer, in case the recorder is not running.
+- **Only around alerts** means that everything is recorded, and what has no alert from 30 seconds before to 60 seconds after is
+  deleted about 5 minutes later.
+- When the disk has less free space than the set limit, the oldest footage goes early. That is shown on the site's page.
+- The browser gets a playlist from the backend, which checks the role and site for every file.
+- An export joins files without re-encoding. Its SHA-256 is stored, so a changed copy can be told from the original.
 
 ## God's Eye: following a person between cameras
 

@@ -17,6 +17,7 @@ load_env() {
   set -a
   . "$DATA/env"
   GODSEYE_MODELS_DIR="$DATA/models"
+  GODSEYE_RECORDINGS_DIR="$DATA/recordings"
   GODSEYE_VISION_DEVICE=$([ "$(cat "$DATA/ai")" = vision-gpu ] && echo cuda || echo cpu)
   GODSEYE_WEB_DIR=$([ -f "$ROOT/web/out/index.html" ] && echo "$ROOT/web/out" || true)
   MTX_WEBRTCALLOWORIGINS="http://127.0.0.1:8000,http://localhost:8000"
@@ -74,6 +75,7 @@ start() {
   launch supervisor "$VENV/bin/godseye" supervisor
   launch vision "$VENV/bin/godseye" vision
   launch mailer "$VENV/bin/godseye" mailer
+  launch recorder "$VENV/bin/godseye" recorder
   for _ in $(seq 50); do
     curl -sf http://127.0.0.1:8000/health/ready >/dev/null && break
     sleep 0.2
@@ -82,7 +84,7 @@ start() {
 }
 
 stop() {
-  for name in mailer vision supervisor media api; do
+  for name in recorder mailer vision supervisor media api; do
     if running "$name"; then
       kill "$(cat "$DATA/run/$name.pid")"
       for _ in $(seq 50); do running "$name" || break; sleep 0.2; done
@@ -94,7 +96,7 @@ stop() {
 }
 
 status() {
-  for name in api media supervisor vision mailer; do
+  for name in api media supervisor vision mailer recorder; do
     running "$name" && echo "$name: running" || echo "$name: stopped"
   done
   "$(pg_bin)/pg_ctl" -D "$DATA/pg" status >/dev/null && echo "database: running" || echo "database: stopped"

@@ -7,7 +7,7 @@ import { Level, Still } from "@/components/alerts";
 import { useMe } from "@/components/shell";
 import { Loaded, Page, Problem } from "@/components/ui";
 import { type AlertDetail, api, type ApiError, useApi } from "@/lib/api";
-import { alertState, clock, count, RULE_KIND, when } from "@/lib/format";
+import { alertState, clock, count, recordingAt, RULE_KIND, when } from "@/lib/format";
 
 export default function AlertPage() {
   const id = useSearchParams().get("id");
@@ -52,6 +52,7 @@ export default function AlertPage() {
               On <Link href={`/live/camera/?id=${one.camera_id}`}>{one.camera_name}</Link>, {when(one.first_at)}
               {one.last_at !== one.first_at && `, last at ${when(one.last_at)}`}. Happened {count(one.times, "time")}.
             </p>
+            {can("footage:view") && one.kind !== "camera_down" && <p><Link className="button" href={recordingAt(one.camera_id, one.first_at)}>Watch the recording</Link></p>}
             {one.note && <p>Note: {one.note}</p>}
             {one.incident_id && <p>Part of <Link href={`/incidents/view/?id=${one.incident_id}`}>Incident {one.incident_number}</Link>.</p>}
             {!!one.persons.length && can("person:search") && (

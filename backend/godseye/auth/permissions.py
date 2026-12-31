@@ -26,12 +26,15 @@ class Permission(StrEnum):
     # See and handle alerts, and work on incidents.
     ALERT_HANDLE = "alert:handle"
     RULE_MANAGE = "rule:manage"
+    FOOTAGE_VIEW = "footage:view"
+    # Take footage out of the system as a file.
+    FOOTAGE_EXPORT = "footage:export"
 
 
 P = Permission
 _VIEWER = {P.SITE_READ, P.CAMERA_READ, P.CAMERA_VIEW_LIVE}
-_OPERATOR = _VIEWER | {P.PERSON_SEARCH, P.ALERT_HANDLE}
-_SITE_ADMIN = _OPERATOR | {P.CAMERA_MANAGE, P.RULE_MANAGE}
+_OPERATOR = _VIEWER | {P.PERSON_SEARCH, P.ALERT_HANDLE, P.FOOTAGE_VIEW}
+_SITE_ADMIN = _OPERATOR | {P.CAMERA_MANAGE, P.RULE_MANAGE, P.FOOTAGE_EXPORT}
 _ORG_ADMIN = _SITE_ADMIN | {
     P.USER_MANAGE,
     P.SITE_MANAGE,

@@ -8,7 +8,7 @@ and recognises them again on the next camera, so an operator sees one path throu
 TRINETRA began in 2024 as an experiment in tracking objects in 360° video. It is being rebuilt from scratch, reusing none of that code.
 
 > **Status: early development, not usable yet.** Accounts, sites, cameras, live video,
-> the web dashboard, following people between cameras, alerts and incidents work. Recording does not exist yet. The [status table](#status) shows where each part stands.
+> the web dashboard, following people between cameras, alerts, incidents and recording work on one machine. The [status table](#status) shows where each part stands.
 
 ## What we are building
 
@@ -61,8 +61,8 @@ More detail is in [Target architecture](docs/TARGET_ARCHITECTURE.md).
 | 4 | Live dashboard | Done |
 | 5 | AI detection and God's Eye re-identification | Done: see [measured accuracy](docs/AI_ENGINE.md#accuracy) |
 | 6 | Events, alerts, incidents and the site map | Done: see [what is not covered](docs/IMPLEMENTATION_ROADMAP.md#left-out-of-phase-6) |
-| 7 | Recording and playback | Next |
-| 8 | Gateways and multiple sites | Planned |
+| 7 | Recording and playback | Done: see [what is not covered](docs/IMPLEMENTATION_ROADMAP.md#left-out-of-phase-7) |
+| 8 | Gateways and multiple sites | Next |
 | 9 | Security hardening | Planned |
 | 10 | Production deployment and full documentation | Planned |
 

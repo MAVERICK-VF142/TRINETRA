@@ -1,6 +1,6 @@
 # TRINETRA backend
 
-Sign-in with MFA, roles, users, organisations, sites, approved camera networks, an audit log, cameras, live streams, following people between cameras, alerts, incidents and site plans.
+Sign-in with MFA, roles, users, organisations, sites, approved camera networks, an audit log, cameras, live streams, following people between cameras, alerts, incidents, site plans and recording.
 See the [roadmap](../docs/IMPLEMENTATION_ROADMAP.md) for what is still missing.
 
 ## Quick start on Linux
@@ -57,6 +57,13 @@ Alerts can also go out by email. Set the `GODSEYE_SMTP_` settings in `.env`, the
 uv run godseye mailer
 ```
 
+Recording needs a folder and one more process. Set `GODSEYE_RECORDINGS_DIR` in `.env`, then run this on the same machine as the
+media server, as a user who may delete its files:
+
+```bash
+uv run godseye recorder
+```
+
 Interactive API documentation is then at <http://127.0.0.1:8000/docs>. Production deployment is not covered yet.
 
 ## Test it
@@ -98,6 +105,16 @@ How it works, how accurate it is and which licences apply: [AI engine](../docs/A
 5. Each person chooses which alerts they get by email with `PUT /api/v1/alerts/email`.
 
 How each rule decides: [AI engine](../docs/AI_ENGINE.md#alert-rules).
+
+## Recordings
+
+1. A site administrator sets a camera's `record_mode` to `always`, or to `alerts` to keep only what surrounds an alert.
+2. An organisation administrator sets how many days footage is kept: `PUT /api/v1/sites/{id}/footage-keep`.
+3. `GET /api/v1/cameras/{id}/footage` says when there is footage, and `/footage/index.m3u8` plays it.
+4. `POST /api/v1/exports` saves up to an hour as an MP4 file with a SHA-256 hash.
+5. `GET /api/v1/sites/{id}/deleted-footage` shows what was deleted and why.
+
+How it works: [Target architecture](../docs/TARGET_ARCHITECTURE.md#recording).
 
 ## Good to know
 

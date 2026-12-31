@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useRef } from "react";
+import { Recording } from "@/components/recording-state";
 import { Boxes } from "@/components/people";
 import { Player } from "@/components/player";
 import { useMe } from "@/components/shell";
@@ -26,6 +27,7 @@ export default function CameraPage() {
       actions={
         <>
           {can("camera:view_live") && <button type="button" onClick={() => void frame.current?.requestFullscreen()}>Full screen</button>}
+          {can("footage:view") && <Link className="button" href={`/recordings/?camera=${id}`}>Recordings</Link>}
           {can("alert:handle") && <Link className="button" href={`/alerts/rules/?camera=${id}`}>Alert rules</Link>}
           {can("camera:manage") && <Link className="button" href={`/cameras/edit/?id=${id}`}>Edit camera</Link>}
         </>
@@ -37,6 +39,7 @@ export default function CameraPage() {
             {can("camera:view_live") && <div className="single" ref={frame}><Player camera={cam}><Boxes camera={cam} /></Player></div>}
             <p className="facts">
               <State state={cam.state} />
+              <Recording camera={cam} />
               {cam.state_detail && <span>{cam.state_detail}</span>}
               {cam.tracks[0] && <span>{cam.tracks[0].codec}{cam.tracks[0].width && `, ${cam.tracks[0].width} by ${cam.tracks[0].height}`}</span>}
               {cam.detect_people && <span>Finds people</span>}

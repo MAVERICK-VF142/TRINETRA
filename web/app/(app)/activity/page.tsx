@@ -30,6 +30,11 @@ const ACTIONS: Record<string, string> = {
   "person.merged": "Joined two people",
   "person.split": "Separated a sighting",
   "person.erased": "Erased someone",
+  "footage.viewed": "Watched a recording",
+  "footage.exported": "Saved footage as a file",
+  "footage.downloaded": "Downloaded footage",
+  "footage.export_deleted": "Deleted a saved file",
+  "site.footage_keep_changed": "Changed how long footage is kept",
   "alert.viewed": "Opened an alert",
   "alert.handled": "Took on an alert",
   "alert.closed": "Closed an alert",
@@ -68,7 +73,7 @@ export default function Activity() {
       <div className="filters">
         <nav aria-label="Show">
           <Link href="/activity/" aria-current={!action || undefined}>Everything</Link>
-          {["camera.viewed", "person.viewed", "auth.login_failed", "site.networks_authorized"].map((a) => (
+          {["camera.viewed", "footage.viewed", "footage.exported", "person.viewed", "auth.login_failed", "site.networks_authorized"].map((a) => (
             <Link key={a} href={link({ action: a })} aria-current={action === a || undefined}>{ACTIONS[a]}</Link>
           ))}
         </nav>

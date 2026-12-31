@@ -10,8 +10,8 @@ Each phase ends with working, tested software. A phase is done when its exit che
 | 4. Live dashboard | Overview, camera grid, administration | An operator can do the daily work without the API | Done |
 | 5. AI detection and God's Eye | Workers, detection, tracking, person IDs across cameras | Published speed and matching accuracy; overload does not affect live video | Done |
 | 6. Events and alerts | Rules, merging, routing, incidents | Repeated detections produce one alert | Done |
-| 7. Recording | Policies, retention, playback, export | Expired footage is shown to be deleted | Next |
-| 8. Gateways | Offline operation, sync, gateway identity | A site is cut off, reconnected, and has no lost or duplicate events | Planned |
+| 7. Recording | Policies, retention, playback, export | Expired footage is shown to be deleted | Done |
+| 8. Gateways | Offline operation, sync, gateway identity | A site is cut off, reconnected, and has no lost or duplicate events | Next |
 | 9. Hardening | Security review, load and failure tests | No open high-severity findings | Planned |
 | 10. Production | Deployment, backup, upgrade, full guides | A clean machine is installed and restored using the guide alone | Planned |
 
@@ -27,6 +27,13 @@ Each phase ends with working, tested software. A phase is done when its exit che
 - **Vehicles** are found, but accuracy on vehicles has not been measured, and they get no number between cameras.
 - **Email** was tested with a stand-in mail server, not a real one. There are no text messages or phone notifications.
 - **The site map** is a drawing that you upload. Map images from an outside service would tell it where the sites are.
+
+### Left out of Phase 7
+
+- **Footage must be on the backend's machine.** Recording at a remote site comes with gateways in Phase 8.
+- **Load has not been measured.** Nobody has recorded many high-resolution cameras for days yet.
+- **Footage is not encrypted by TRINETRA.** Use an encrypted disk.
+- **H.265 footage** plays only in browsers that support it. Exports are copied as recorded, so they are H.265 too.
 
 ## Order of work
 

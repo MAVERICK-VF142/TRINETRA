@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
-from godseye.cameras.models import Camera, SourceType
+from godseye.cameras.models import Camera, RecordMode, SourceType
 from godseye.core import crypto
 from godseye.core.config import get_settings
 from godseye.core.errors import ApiError
@@ -109,6 +109,26 @@ def with_credentials(url: str, credentials: dict | None) -> str:
 
 def media_config(camera: Camera) -> dict:
     """The media server path settings for a camera. Contains secrets: do not log."""
+    return _source_config(camera) | _record_config(camera)
+
+
+def _record_config(camera: Camera) -> dict:
+    folder = get_settings().recordings_dir
+    if camera.record_mode == RecordMode.OFF or not folder:
+        return {}
+    return {
+        "record": True,
+        "recordFormat": "fmp4",
+        # Names are the time in seconds, so changing clocks and time zones cannot confuse them.
+        "recordPath": f"{folder}/%path/%s-%f",
+        "recordPartDuration": "1s",
+        "recordSegmentDuration": "30s",
+        # The recorder deletes footage on time. This is in case the recorder is not running.
+        "recordDeleteAfter": f"{(camera.site.footage_keep_days + 1) * 24}h",
+    }
+
+
+def _source_config(camera: Camera) -> dict:
     if camera.source_type == SourceType.RTSP:
         # Checked again here, so withdrawing a network also stops its cameras.
         check_host(urlsplit(camera.source_ref).hostname or "", camera.site.authorized_networks)

@@ -27,6 +27,7 @@ export default function EditCamera() {
                 enabled: v.enabled === "on",
                 detect_people: v.detect === "on",
                 detect_vehicles: v.vehicles === "on",
+                record_mode: v.record,
                 ...(replace && { source: sourceFrom(v) }),
               })}
             >
@@ -40,6 +41,13 @@ export default function EditCamera() {
               <label className="check"><input type="checkbox" name="enabled" defaultChecked={c.enabled} /> Camera is turned on</label>
               <label className="check"><input type="checkbox" name="detect" defaultChecked={c.detect_people} /> Find people in this camera&apos;s video</label>
               <label className="check"><input type="checkbox" name="vehicles" defaultChecked={c.detect_vehicles} /> Find vehicles in this camera&apos;s video</label>
+              <Field label="Recording" hint="How long footage is kept is set for the whole site.">
+                <select name="record" defaultValue={c.record_mode}>
+                  <option value="off">Do not record</option>
+                  <option value="alerts">Keep only what surrounds an alert</option>
+                  <option value="always">Keep everything</option>
+                </select>
+              </Field>
               <label className="check"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} /> Change its address or password</label>
               {replace && <SourceFields initial={{ host: c.source_host ?? undefined }} />}
             </Form>

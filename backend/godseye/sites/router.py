@@ -92,6 +92,7 @@ class SiteOut(_Out):
     reid_enabled: bool
     reid_keep_hours: int
     alert_keep_days: int
+    footage_keep_days: int
 
 
 class NetworksIn(BaseModel):

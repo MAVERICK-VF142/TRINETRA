@@ -41,6 +41,7 @@ class Site(IdMixin, CreatedMixin, Base):
     reid_keep_hours: Mapped[int] = mapped_column(default=24)
     last_person_number: Mapped[int] = mapped_column(default=0)
     alert_keep_days: Mapped[int] = mapped_column(default=30)
+    footage_keep_days: Mapped[int] = mapped_column(default=7)
     last_incident_number: Mapped[int] = mapped_column(default=0)
 
 

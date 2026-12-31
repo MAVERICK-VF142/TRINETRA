@@ -57,6 +57,7 @@ def main() -> None:
     admin.add_argument("--name", default="Administrator")
     commands.add_parser("supervisor", help="keep the media server in step with the cameras")
     commands.add_parser("vision", help="find people and vehicles in live video, and raise alerts")
+    commands.add_parser("recorder", help="list, delete and export recorded footage")
     commands.add_parser("mailer", help="send alerts by email")
     args = parser.parse_args()
     if args.command == "generate-secrets":
@@ -67,6 +68,10 @@ def main() -> None:
         run()
     elif args.command == "vision":
         from godseye.vision.worker import run
+
+        run()
+    elif args.command == "recorder":
+        from godseye.footage.recorder import run
 
         run()
     elif args.command == "mailer":

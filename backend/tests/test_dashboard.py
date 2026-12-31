@@ -168,7 +168,17 @@ def test_people_and_roles(ui):
     ui.sign_in(guard, "guard")
     menu = guard.get_by_role("navigation", name="Main").get_by_role("listitem")
     expect(menu).to_have_text(
-        ["Overview", "Live", "Map", "Alerts", "Incidents", "God's Eye", "Cameras", "Sites"]
+        [
+            "Overview",
+            "Live",
+            "Recordings",
+            "Map",
+            "Alerts",
+            "Incidents",
+            "God's Eye",
+            "Cameras",
+            "Sites",
+        ]
     )
 
     page.get_by_role("link", name="Night guard").click()
@@ -461,6 +471,132 @@ def test_map(ui, tmp_path):
     page.get_by_role("link", name="Delete this map").click()
     page.get_by_role("button", name="Delete map").click()
     expect(page.get_by_text("No map yet.")).to_be_visible()
+
+
+def test_recording_and_saving_footage(ui, tmp_path, monkeypatch):
+    from datetime import timedelta
+
+    from godseye.alerts import service
+    from godseye.alerts.models import Rule
+    from godseye.cameras.models import Camera
+    from godseye.core.config import get_settings
+    from godseye.core.db import new_session, utcnow
+    from godseye.footage.models import Footage
+    from godseye.footage.recorder import Recorder
+
+    monkeypatch.setattr(get_settings(), "recordings_dir", str(tmp_path / "rec"))
+    monkeypatch.setattr(get_settings(), "recordings_min_free_gb", 0)
+    camera = ui.rig.add({"type": "file", "filename": "sample.mp4"})
+    halt, errors = threading.Event(), []
+
+    def record():
+        recorder = Recorder()
+        while not halt.wait(1):
+            try:
+                with new_session() as db:
+                    recorder.step(db)
+            except Exception as exc:
+                errors.append(exc)
+
+    thread = threading.Thread(target=record)
+    thread.start()
+    try:
+        page = ui.open()
+        ui.sign_in(page, "site_admin")
+        page.get_by_role("link", name="Recordings").click()
+        expect(page.get_by_text("No camera is recording.")).to_be_visible()
+        page.goto(f"{ui.base}/cameras/edit/?id={camera}")
+        page.get_by_label("Recording").select_option("always")
+        page.get_by_role("button", name="Save changes").click()
+        expect(page.get_by_text("Recording", exact=True)).to_be_visible(timeout=30000)
+
+        db = ui.rig.world.db
+
+        def first():
+            db.expire_all()
+            db.rollback()
+            row = db.query(Footage).order_by(Footage.started_at).first()
+            return row and row.ended_at - row.started_at > timedelta(seconds=12) and row
+
+        row = until(first, 40)
+        began = row.started_at
+        rule = Rule(camera=db.query(Camera).one(), name="Gate", kind="enter", severity="low")
+        rule.days = list(range(7))
+        db.add(rule)
+        db.flush()
+        service.raise_alert(db, rule.id, began + timedelta(seconds=14))
+        db.commit()
+
+        page.get_by_role("link", name="Alerts").click()
+        page.get_by_role("link", name="Gate").click()
+        page.get_by_role("link", name="Watch the recording").click()
+        assert playing(page)
+        # Playing began at the moment asked for, 10 seconds before the alert.
+        position = page.evaluate("() => document.querySelector('video').currentTime")
+        assert 3.5 < position < 11, position
+        expect(page.locator(".day i").first).to_be_visible()
+        expect(page.locator(".day a")).to_have_count(1)
+        ui.shot(page, "recording")
+
+        page.get_by_role("link", name="Save this as a file").click()
+        local = page.evaluate(
+            """ms => ms.map(m => new Date(m - new Date(m).getTimezoneOffset() * 60000)
+                 .toISOString().slice(0, 19))""",
+            [(began + timedelta(seconds=s)).timestamp() * 1000 for s in (3, 8)],
+        )
+        page.get_by_label("From", exact=True).fill(local[0])
+        page.get_by_label("To", exact=True).fill(local[1])
+        page.get_by_label("Why").fill("Asked for by the owner")
+        page.get_by_role("button", name="Save", exact=True).click()
+        button = page.get_by_role("link", name=re.compile("^Download"))
+        expect(button).to_be_visible(timeout=20000)
+        ui.shot(page, "saved")
+        with page.expect_download() as download:
+            button.click()
+        assert download.value.suggested_filename.startswith("Synthetic_")
+        assert download.value.path().stat().st_size > 10000
+        page.get_by_role("link", name="Delete this file").click()
+        page.get_by_role("button", name="Delete file").click()
+        expect(page.get_by_text("Nothing saved.")).to_be_visible()
+
+        # Nothing at that time.
+        page.goto(f"{ui.base}/recordings/?camera={camera}&at=2026-01-05T10:00:00Z")
+        expect(page.get_by_text("There is no footage here.")).to_be_visible()
+        expect(page.get_by_text("Nothing was recorded on this day")).to_be_visible()
+
+        # What has expired is listed as deleted.
+        ui.rig.admin.patch(f"/api/v1/cameras/{camera}", json={"record_mode": "off"})
+
+        def finished():
+            db.expire_all()
+            db.rollback()
+            return not db.query(Footage).filter_by(writing=True).count()
+
+        until(finished, 30)
+        db.query(Footage).update({"ended_at": utcnow() - timedelta(days=8)})
+        db.commit()
+        boss = ui.open()
+        ui.sign_in(boss, "org_admin")
+        boss.goto(f"{ui.base}/sites/recordings/?id={ui.rig.world.site.id}")
+        expect(boss.get_by_label("Days")).to_have_value("7")
+
+        def deleted():
+            db.expire_all()
+            db.rollback()
+            return not db.query(Footage).filter_by(deleted_at=None).count()
+
+        until(deleted, 20)
+        assert not list((tmp_path / "rec" / f"cam-{camera}").iterdir())
+        boss.reload()
+        expect(boss.get_by_text("Its time was over")).to_be_visible()
+        ui.shot(boss, "deleted")
+        guard = ui.open()
+        ui.sign_in(guard, "viewer")
+        expect(guard.get_by_role("link", name="Recordings")).to_have_count(0)
+    finally:
+        halt.set()
+        thread.join()
+    assert errors == []
 
 
 def test_sign_in_cannot_redirect_elsewhere(ui):

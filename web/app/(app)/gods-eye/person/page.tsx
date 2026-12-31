@@ -6,7 +6,7 @@ import { Portrait } from "@/components/people";
 import { useMe } from "@/components/shell";
 import { Loaded, Page } from "@/components/ui";
 import { type PersonDetail, type Sighting, useApi } from "@/lib/api";
-import { clock, count, lasted, percent, when } from "@/lib/format";
+import { clock, count, lasted, percent, recordingAt, when } from "@/lib/format";
 
 /** One row per camera and one mark per sighting, so the way through the site reads left to right. */
 function Journey({ path }: { path: Sighting[] }) {
@@ -78,6 +78,7 @@ export default function PersonPage() {
                     <strong>{s.camera_name}</strong>
                     <p>{when(s.started_at)}, for {lasted(s.started_at, s.ended_at)}</p>
                     <p className="quiet">{reason(s, i === 0)}</p>
+                    {can("footage:view") && <p><Link href={recordingAt(s.camera_id, s.started_at, 3)}>Watch the recording</Link></p>}
                     {s.suggested_person && (
                       <p><Link href={`/gods-eye/same/?id=${one.id}&with=${s.suggested_person.id}`}>May be Person {s.suggested_person.number}</Link> <span className="quiet">{percent(s.suggested_score!)} alike</span></p>
                     )}
