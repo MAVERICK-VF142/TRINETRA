@@ -8,7 +8,7 @@ import { type Camera, useApi } from "@/lib/api";
 
 export default function NewRule() {
   const id = useSearchParams().get("camera");
-  const cameras = useApi<Camera[]>("/cameras?limit=1000");
+  const cameras = useApi<Camera[]>("/cameras?limit=1000", 5000);
   const camera = cameras.data?.find((c) => c.id === id);
   return (
     <Page title={camera ? `Add a rule for ${camera.name}` : "Which camera is it for?"} back={{ href: `/alerts/rules/${id ? `?camera=${id}` : ""}`, label: "alert rules" }}>
