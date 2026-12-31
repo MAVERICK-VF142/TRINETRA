@@ -30,6 +30,7 @@ from godseye.core.config import get_settings
 from godseye.core.db import get_db, utcnow
 from godseye.core.errors import ApiError, not_found
 from godseye.footage.models import Footage
+from godseye.gateways import service as gateways
 from godseye.sites.models import Location, Site
 from godseye.streams.supervisor import heartbeat_limit
 
@@ -192,7 +193,13 @@ def current_state(camera: Camera) -> CameraState:
     return CameraState(camera.status.state)
 
 
-def _set_source(camera: Camera, source: Source, site: Site) -> None:
+def _reachable(db: Session, site: Site) -> None:
+    if gateways.of_site(db, site.id):
+        message = "This server cannot reach the cameras of a site with a gateway. Use RTSP"
+        raise ApiError(409, "at_other_site", message)
+
+
+def _set_source(db: Session, camera: Camera, source: Source, site: Site) -> None:
     networks, credentials, vendor = site.authorized_networks, None, None
     if isinstance(source, UsbSource):
         if not sources.DEVICE.fullmatch(source.device):
@@ -218,6 +225,7 @@ def _set_source(camera: Camera, source: Source, site: Site) -> None:
                 source.vendor, host, source.port, source.channel, source.stream
             )
         else:
+            _reachable(db, site)
             host = sources.check_host(source.host, networks)
             with OnvifClient(host, source.port, username, password) as client:
                 token = source.profile_token
@@ -237,8 +245,9 @@ def _set_source(camera: Camera, source: Source, site: Site) -> None:
     )
 
 
-def _check_recording(mode: RecordMode) -> RecordMode:
-    if mode != RecordMode.OFF and not get_settings().recordings_dir:
+def _check_recording(db: Session, site: Site, mode: RecordMode) -> RecordMode:
+    here = gateways.of_site(db, site.id) is None
+    if mode != RecordMode.OFF and here and not get_settings().recordings_dir:
         raise ApiError(409, "no_recording", "This installation has no folder for recordings")
     return mode
 
@@ -323,9 +332,9 @@ def create_camera(
         enabled=body.enabled,
         detect_people=body.detect_people,
         detect_vehicles=body.detect_vehicles,
-        record_mode=_check_recording(body.record_mode),
+        record_mode=_check_recording(db, site, body.record_mode),
     )
-    _set_source(camera, body.source, site)
+    _set_source(db, camera, body.source, site)
     db.add(camera)
     db.flush()
     details = {"name": camera.name, "source_type": body.source.type}
@@ -436,9 +445,9 @@ def update_camera(
     if body.detect_vehicles is not None:
         camera.detect_vehicles = body.detect_vehicles
     if body.record_mode is not None:
-        camera.record_mode = _check_recording(body.record_mode)
+        camera.record_mode = _check_recording(db, camera.site, body.record_mode)
     if body.source:
-        _set_source(camera, body.source, camera.site)
+        _set_source(db, camera, body.source, camera.site)
     details = body.model_dump(mode="json", exclude_unset=True, exclude={"source"})
     if body.source:
         details["source_replaced"] = body.source.type
@@ -525,6 +534,7 @@ def onvif_discover(
 ):
     """Look for ONVIF cameras, only at addresses in the site's authorized networks."""
     site = get_site(db, principal, site_id)
+    _reachable(db, site)
     networks = site.authorized_networks
     # Recorded before probing, so an attempt that fails is still on the record.
     audit.record(
@@ -550,6 +560,7 @@ def onvif_inspect(
 ):
     """Read a camera's model and video profiles before registering it."""
     site = get_site(db, principal, site_id)
+    _reachable(db, site)
     host = sources.check_host(body.host, site.authorized_networks)
     password = body.password.get_secret_value() if body.password else None
     with OnvifClient(host, body.port, body.username, password) as client:

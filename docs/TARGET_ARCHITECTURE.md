@@ -14,6 +14,7 @@ scale or keep running by itself.
 | MediaMTX | Pulls camera streams, serves WebRTC and HLS, writes recordings | Each gateway |
 | AI worker | Reads frames, detects, tracks, sends events | At the site or on a GPU machine |
 | Recorder | Lists footage, deletes it on time and prepares exports | Same machine as MediaMTX |
+| Gateway | Connects a site to the central server, sends what happened and does what it asks | Each gateway |
 | Mailer | Sends alerts by email, and tries again when the mail server is down | Central |
 | Command centre | The web interface | Central |
 | PostgreSQL | System of record | Central |
@@ -91,10 +92,21 @@ Vectors stay at the site, are deleted when they expire, and are never compared b
 
 ## Multiple sites
 
-- Each site has a gateway that connects out to the central server. Gateways need no public address.
-- Gateways identify themselves with their own revocable credentials.
-- Events get their unique ID at the site and wait in a local queue. Sending one twice has no effect.
-- Recordings and full-resolution video stay at the site until requested.
+A site can have a gateway: a machine with the same software and a database of its own. Detection, alerts and recording use only that
+database, so they go on when the connection breaks. A site without a gateway is handled by the central server itself.
+
+- The gateway calls the central server about once a second over HTTPS. It needs no public address and no open ports.
+- Each gateway has its own key, which can be replaced or revoked. It can only write about its own site.
+- **Each kind of data has one owner.** Cameras, rules, settings, and how alerts are handled belong to the centre. What was seen, who
+  is who, and which footage exists belong to the site. So the two never have to be merged.
+- **Nothing is lost or doubled.** Database triggers note every changed row in the same transaction as the change. The gateway sends
+  the present state of those rows under their own IDs, and strikes them off once the centre has stored them. Requests are numbered,
+  so that a late one cannot undo a newer one.
+- **Corrections go to the site.** Merging and splitting people needs a connection. Erasing works at once at the centre, and the site
+  follows as soon as it is back. Until then it cannot bring the person back.
+- Recordings stay at the site. When somebody watches or exports one, the gateway sends those files, and the centre deletes its copy
+  within 6 hours. Live video is sent only while somebody watches.
+- A camera rule for "no picture" also applies when the whole site stops reporting.
 
 ## Data
 

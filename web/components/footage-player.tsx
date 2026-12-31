@@ -36,6 +36,8 @@ export function FootagePlayer({ camera, at, until, onTime }: {
         if (!data.fatal) return;
         setProblem(
           data.response?.code === 404 ? "There is no footage here."
+            : data.response?.code === 409 ? "The site is not connected now, and its recordings are kept there."
+            : data.response?.code === 503 ? "The footage is still on its way from the site. Try again in a moment."
             : data.type === Hls.ErrorTypes.MEDIA_ERROR ? "This browser cannot play the footage. If the camera sends H.265, set it to H.264."
               : "The footage could not be loaded.",
         );

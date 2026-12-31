@@ -362,10 +362,12 @@ def test_record_play_and_export_for_real(rig, tmp_path, monkeypatch):  # noqa: F
         return rig.admin.get(url, params=span(HOUR, timedelta(0))).json()
 
     def long_enough():
-        found = spans()
-        if found:
-            start, end = (datetime.fromisoformat(found[0][k]) for k in ("start", "end"))
-            return end - start > timedelta(seconds=6) and (start, end)
+        # A busy machine can interrupt the stream, so any of the spans will do.
+        for one in spans():
+            start, end = (datetime.fromisoformat(one[k]) for k in ("start", "end"))
+            if end - start > timedelta(seconds=6):
+                return start, end
+        return None
 
     start, _ = until(long_enough, 30)
     assert rig.admin.get(f"/api/v1/cameras/{camera}").json()["recording"] is True

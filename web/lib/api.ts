@@ -39,6 +39,18 @@ export interface Site {
   alert_keep_days: number;
   footage_keep_days: number;
 }
+export interface Gateway {
+  site_id: string;
+  connected: boolean;
+  seen_at: string | null;
+  created_at: string;
+  report: {
+    services?: Record<string, { seconds_ago: number; detail: Record<string, unknown> }>;
+    waiting?: number;
+    clock_seconds?: number;
+    refused?: number;
+  };
+}
 export interface Location {
   id: string;
   parent_id: string | null;

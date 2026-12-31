@@ -6,7 +6,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from godseye.alerts.service import forget_pictures_of
 from godseye.audit import service as audit
 from godseye.auth.deps import Principal, get_site, require
 from godseye.auth.permissions import Permission
@@ -14,6 +13,7 @@ from godseye.cameras.models import Camera
 from godseye.cameras.service import get_camera
 from godseye.core.db import get_db, utcnow
 from godseye.core.errors import ApiError, not_found
+from godseye.gateways import service as gateways
 from godseye.people import service
 from godseye.people.models import LiveBoxes, Person, Sighting
 from godseye.sites.models import Site
@@ -194,15 +194,13 @@ def similar_persons(
 ):
     """The people at the same site who look most alike, whatever the score."""
     person = _get_person(db, principal, person_id)
-    vectors = db.scalars(
-        select(Sighting.vector).where(Sighting.person_id == person.id, Sighting.vector.is_not(None))
-    ).all()
     _audit(db, "person.searched", request, principal, person)
     db.commit()
-    if not vectors:
-        return []
-    mean = sum(service.unpack(v) for v in vectors)
-    ranked = service.rank(db, person.site_id, mean / (mean @ mean) ** 0.5, person.id)[:12]
+    if gateway := gateways.of_site(db, person.site_id):  # what people look like stays there
+        answer = gateways.ask(db, gateway, "similar", person_id=str(person.id))
+        ranked = [(uuid.UUID(p), score) for p, score in answer["ranked"]]
+    else:
+        ranked = service.similar(db, person)
     found = {
         p.id: p
         for p in db.scalars(
@@ -211,7 +209,7 @@ def similar_persons(
             .options(selectinload(Person.sightings))
         )
     }
-    return [SimilarOut(**_summary(found[p]), score=score) for p, score in ranked]
+    return [SimilarOut(**_summary(found[p]), score=score) for p, score in ranked if p in found]
 
 
 @router.get("/sightings/{sighting_id}/picture", response_class=Response)
@@ -243,14 +241,13 @@ def merge_person(
     target = _get_person(db, principal, body.into_id)
     if person.id == target.id or person.site_id != target.site_id:
         raise ApiError(422, "invalid_merge", "Choose two different people at the same site")
-    service.lock_site(db, person.site_id)
-    for sighting in db.scalars(select(Sighting).where(Sighting.person_id == person.id)):
-        sighting.person_id, sighting.corrected = target.id, True
-        sighting.suggested_person_id = sighting.suggested_score = None
-    db.flush()
-    _audit(db, "person.merged", request, principal, target, merged_number=person.number)
-    db.expire(person)
-    db.delete(person)
+    number = person.number
+    if gateway := gateways.of_site(db, person.site_id):
+        ids = {"person_id": str(person.id), "into_id": str(target.id)}
+        gateways.ask(db, gateway, "merge", **ids)
+    else:
+        service.merge(db, person, target)
+    _audit(db, "person.merged", request, principal, target, merged_number=number)
     db.commit()
     db.expire(target)
     return _summary(target)
@@ -267,16 +264,14 @@ def split_sighting(
     sighting = _get_sighting(db, principal, sighting_id)
     if sighting.person_id is None:
         raise ApiError(409, "not_identified", "This sighting has no person yet")
-    site = service.lock_site(db, sighting.camera.site_id)
     previous = db.get(Person, sighting.person_id)
-    others = select(func.count()).where(
-        Sighting.person_id == previous.id, Sighting.id != sighting.id
-    )
-    if not db.scalar(others):
+    if gateway := gateways.of_site(db, sighting.camera.site_id):
+        done = gateways.ask(db, gateway, "split", sighting_id=str(sighting.id))
+        person = db.get(Person, uuid.UUID(done["person_id"]))
+    else:
+        person = service.split(db, sighting)
+    if person is None:
         raise ApiError(409, "only_sighting", "This is the person's only sighting")
-    person = service.new_person(db, site)
-    sighting.person_id, sighting.corrected, sighting.match_score = person.id, True, None
-    db.flush()
     _audit(db, "person.split", request, principal, person, from_number=previous.number)
     db.commit()
     db.expire(person)
@@ -292,10 +287,9 @@ def erase_person(
 ):
     """Erase a person with their pictures, for example when they ask for it."""
     person = _get_person(db, principal, person_id)
-    service.lock_site(db, person.site_id)
     _audit(db, "person.erased", request, principal, person)
-    forget_pictures_of(db, person.id)
-    db.delete(person)
+    gateways.tell(db, person.site_id, "erase", person_id=str(person.id))
+    service.erase(db, person)
     db.commit()
 
 
@@ -323,6 +317,7 @@ def set_reidentification(
     site.reid_enabled, site.reid_keep_hours = body.enabled, body.keep_hours
     if not body.enabled:
         service.forget_site(db, site.id)
+        gateways.tell(db, site.id, "forget_site")
     audit.record(
         db,
         "site.reidentification_changed",

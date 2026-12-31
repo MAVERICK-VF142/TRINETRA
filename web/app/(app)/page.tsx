@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useMe } from "@/components/shell";
 import { Strip, StripScale } from "@/components/strip";
 import { Loaded, Page, State } from "@/components/ui";
-import { type Camera, type Overview, type Service, type Timeline, useApi } from "@/lib/api";
-import { ago, count, STATE_TONE } from "@/lib/format";
+import { type Camera, type Gateway, type Overview, type Service, type Site, type Timeline, useApi } from "@/lib/api";
+import { ago, count, STATE_TONE, when } from "@/lib/format";
 
 function headline(o: Overview) {
   if (!o.cameras) return "No cameras yet";
@@ -21,10 +21,14 @@ export default function OverviewPage() {
   const cameras = useApi<Camera[]>("/cameras?limit=1000", 5000);
   const timeline = useApi<Timeline>("/cameras/timeline?hours=24", 30000);
   const services = useApi<Service[]>("/system/services", 10000);
+  const gateways = useApi<Gateway[]>("/gateways", 10000);
+  const sites = useApi<Site[]>(gateways.data?.some((g) => !g.connected) ? "/sites" : null);
   const supervisor = services.data?.find((s) => s.name === "stream-supervisor");
   const problems = [
     services.data && !supervisor?.alive && "Camera monitoring is not running, so camera states are unknown. Start the supervisor on the server.",
     supervisor?.alive && supervisor.detail.media_server !== "ok" && "The media server cannot be reached, so live video is unavailable.",
+    ...(gateways.data ?? []).filter((g) => !g.connected && g.seen_at).map((g) =>
+      `${sites.data?.find((s) => s.id === g.site_id)?.name ?? "A site"} is not connected since ${when(g.seen_at!)}. It goes on working by itself and reports when it is back.`),
   ].filter(Boolean);
 
   return (

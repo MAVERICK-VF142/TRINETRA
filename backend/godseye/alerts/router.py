@@ -25,6 +25,7 @@ from godseye.cameras.service import get_camera
 from godseye.core.config import get_settings
 from godseye.core.db import get_db, utcnow
 from godseye.core.errors import ApiError, not_found
+from godseye.gateways import service as gateways
 from godseye.incidents.models import Incident
 from godseye.people.models import Person, Sighting
 from godseye.people.router import PersonRef
@@ -491,6 +492,7 @@ def close_alert(
         raise ApiError(409, "alert_closed", "This alert is already closed")
     alert.state, alert.handler, alert.closed_at = AlertState.CLOSED, principal.user, utcnow()
     alert.outcome, alert.note = body.outcome, body.note or None
+    gateways.tell(db, alert.site_id, "close_alert", alert_id=str(alert.id))
     _audit_alert(db, "alert.closed", request, principal, alert, outcome=body.outcome)
     db.commit()
     return AlertOut.rows(db, [alert])[0]

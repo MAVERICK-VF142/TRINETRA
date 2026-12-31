@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMe } from "@/components/shell";
 import { Loaded, Page } from "@/components/ui";
-import { type Location, type Site, useApi } from "@/lib/api";
-import { count } from "@/lib/format";
+import { type Gateway, type Location, type Site, useApi } from "@/lib/api";
+import { count, when } from "@/lib/format";
 
 export default function SitePage() {
   const id = useSearchParams().get("id");
   const { can } = useMe();
   const site = useApi<Site>(id && `/sites/${id}`);
   const locations = useApi<Location[]>(id && `/sites/${id}/locations`);
+  const gateways = useApi<Gateway[]>("/gateways", 10000);
+  const gateway = gateways.data?.find((g) => g.site_id === id);
   const manage = can("site:manage");
   const branch = (parent: string | null, all: Location[]) => {
     const children = all.filter((l) => l.parent_id === parent);
@@ -26,6 +28,9 @@ export default function SitePage() {
       <Loaded from={site}>
         {(s) => (
           <>
+            <h2>Gateway</h2>
+            <p>{!gateways.data ? "Loading" : !gateway ? "None. This server connects to the cameras itself, so it must be on the same network." : gateway.connected ? "A machine at the site looks after its cameras. It is connected." : gateway.seen_at ? `Not connected since ${when(gateway.seen_at)}. The site goes on working and reports later.` : "Waiting for the machine at the site to connect for the first time."}</p>
+            {(gateway || manage) && <p><Link className="button" href={`/sites/gateway/?id=${id}`}>{gateway ? "About this gateway" : "Set up a gateway"}</Link></p>}
             <h2>Approved camera networks</h2>
             <p>{s.authorized_networks.join(", ") || "None. Network cameras can be added only after a network is approved."}</p>
             {can("network:authorize") && <p><Link className="button" href={`/sites/networks/?id=${id}`}>Change networks</Link></p>}

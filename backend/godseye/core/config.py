@@ -60,6 +60,12 @@ class Settings(BaseSettings):
     # When less than this is free, the oldest footage is deleted early.
     recordings_min_free_gb: float = 10.0
 
+    # Only on a gateway: the address of the centre, and the key it gave out for this site.
+    central_url: str = ""
+    gateway_key: SecretStr = SecretStr("")
+    # Certificate authority of the centre, if it is not a public one.
+    central_ca_file: str = ""
+
     # Emails about alerts. Without a mail server, alerts appear in the dashboard only.
     smtp_host: str = ""
     smtp_port: int = 587

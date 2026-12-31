@@ -37,6 +37,8 @@ class Footage(IdMixin, Base):
     header: Mapped[int]  # bytes before the first part
     size: Mapped[int] = mapped_column(BigInteger)  # bytes up to the last whole part
     writing: Mapped[bool]
+    # The file is at another site, on its gateway, which also decides when to delete it.
+    at_site: Mapped[bool] = mapped_column(default=False)
     # Deleted unless an alert turns out to belong to it.
     undecided: Mapped[bool]
     deleted_at: Mapped[datetime | None]

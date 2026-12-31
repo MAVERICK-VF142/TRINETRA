@@ -599,6 +599,51 @@ def test_recording_and_saving_footage(ui, tmp_path, monkeypatch):
     assert errors == []
 
 
+def test_setting_up_a_gateway(ui):
+    from datetime import timedelta
+
+    from godseye.core.db import new_session, utcnow
+    from godseye.gateways import service
+    from godseye.gateways.models import Gateway
+
+    page = ui.open()
+    ui.sign_in(page, "org_admin")
+    page.goto(f"{ui.base}/sites/view/?id={ui.rig.world.site.id}")
+    expect(page.get_by_text("This server connects to the cameras itself")).to_be_visible()
+    page.get_by_role("link", name="Set up a gateway").click()
+    page.get_by_role("link", name="Set up a gateway").click()
+    page.get_by_role("button", name="Set up the gateway").click()
+    lines = page.locator("pre").inner_text().splitlines()
+    assert lines[0] == f"GODSEYE_CENTRAL_URL={ui.base}"
+    key = lines[1].removeprefix("GODSEYE_GATEWAY_KEY=")
+    with new_session() as db:
+        assert service.by_key(db, key)
+    ui.shot(page, "gateway-key")
+    page.get_by_role("link", name="I have copied it").click()
+    expect(page.get_by_role("heading", name="Not connected yet")).to_be_visible()
+
+    def report(seen_at, **more):
+        with new_session() as db:
+            services = {"recorder": {"seconds_ago": 2, "detail": {}}}
+            more = {"services": services, "waiting": 0, "refused": 0, "clock_seconds": 0} | more
+            db.query(Gateway).update({"seen_at": seen_at, "report": more})
+            db.commit()
+
+    report(utcnow() + timedelta(minutes=5), waiting=12, clock_seconds=-90.2)
+    expect(page.get_by_role("heading", name="Connected", exact=True)).to_be_visible()
+    expect(page.get_by_text("12 reports still to come.")).to_be_visible()
+    expect(page.get_by_text("differs from this server by 90 seconds")).to_be_visible()
+    ui.shot(page, "gateway")
+    report(utcnow() - timedelta(hours=2))
+    expect(page.get_by_role("heading", name="Not connected", exact=True)).to_be_visible()
+    page.get_by_role("link", name="Overview").click()
+    expect(page.get_by_text("Main is not connected since")).to_be_visible()
+    page.goto(f"{ui.base}/sites/gateway/?id={ui.rig.world.site.id}")
+    page.get_by_role("link", name="Remove the gateway").click()
+    page.get_by_role("button", name="Remove the gateway").click()
+    expect(page.get_by_role("link", name="Set up a gateway")).to_be_visible()
+
+
 def test_sign_in_cannot_redirect_elsewhere(ui):
     page = ui.open()
     page.goto(f"{ui.base}/sign-in/?next=//evil.example/x")

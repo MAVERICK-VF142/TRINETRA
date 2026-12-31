@@ -21,6 +21,8 @@ from godseye.core.config import get_settings
 from godseye.core.crypto import DecryptionError
 from godseye.core.db import get_engine, new_session, utcnow
 from godseye.core.errors import ApiError
+from godseye.gateways import service as gateway_service
+from godseye.gateways.models import Gateway
 from godseye.sites.models import Site
 from godseye.streams.mediamtx import MediaRejected, MediaServer, MediaUnavailable
 from godseye.streams.models import PlaybackSession, ServiceHeartbeat
@@ -53,6 +55,7 @@ class Supervisor:
         # Hash of the settings last sent for each path, and when. Kept in memory: after a
         # restart everything is sent again, which does not interrupt unchanged streams.
         self._applied: dict[str, tuple[str, datetime]] = {}
+        self.away: list[Camera] = []  # cameras that a gateway looks after
         self._pruned_at = datetime.min.replace(tzinfo=utcnow().tzinfo)
 
     def _record_gap(self, db: Session, cameras: list[Camera]) -> None:
@@ -73,17 +76,24 @@ class Supervisor:
         log.info("camera state", extra={"camera_id": str(camera.id), "state": state})
 
     def tick(self, db: Session) -> None:
-        cameras = db.scalars(
+        everywhere = db.scalars(
             select(Camera)
             .where(Camera.enabled, Camera.retired_at.is_(None))
             .options(joinedload(Camera.site), joinedload(Camera.status))
             .execution_options(populate_existing=True)
         ).all()
+        gateways = {
+            g.site_id: g
+            for g in db.scalars(select(Gateway).execution_options(populate_existing=True))
+        }
+        cameras = [c for c in everywhere if c.site_id not in gateways]
+        self.away = [c for c in everywhere if c.site_id in gateways]
         self._record_gap(db, cameras)
         try:
             self._reconcile(db, cameras)
             self._check_viewers(db)
-            self._check_rules(db, cameras)
+            self._check_rules(db, [(c, c.status) for c in cameras])
+            self._check_rules(db, self._silent(gateways))
             detail = {"media_server": "ok"}
         except MediaUnavailable as exc:
             for camera in cameras:
@@ -118,22 +128,37 @@ class Supervisor:
             else:
                 wanted.add(path)
                 self._judge(db, camera, running.get(path) or {})
+        for camera in self.away:
+            # A gateway sends the picture when somebody wants to watch.
+            wanted.add(camera.media_path)
+            self._apply(camera.media_path, {"source": "publisher"}, camera.media_path in configured)
         for path in configured - wanted:
             if path.startswith("cam-"):
                 self.media.remove(path)
                 self._applied.pop(path, None)
 
-    def _check_rules(self, db: Session, cameras: list[Camera]) -> None:
+    def _silent(self, gateways: dict[uuid.UUID, Gateway]) -> list[tuple[Camera, CameraStatus]]:
+        """Cameras of sites that stopped reporting. Cutting a site off must not go unnoticed."""
+        limit, silent = utcnow() - gateway_service.SILENT, []
+        for camera in self.away:
+            seen = gateways[camera.site_id].seen_at
+            if seen and seen < limit:
+                detail = "The site is not connected"
+                down = CameraStatus(state=CameraState.OFFLINE, since=seen, detail=detail)
+                silent.append((camera, down))
+        return silent
+
+    def _check_rules(self, db: Session, cameras: list[tuple[Camera, CameraStatus]]) -> None:
         """Raise an alert, once per breakdown, for cameras that give no picture."""
-        now, by_id = utcnow(), {c.id: c for c in cameras}
+        now, by_id = utcnow(), {c.id: (c, status) for c, status in cameras}
         rules = select(Rule).where(
             Rule.enabled, Rule.kind == RuleKind.CAMERA_DOWN, Rule.camera_id.in_(by_id)
         )
         for rule in db.scalars(rules).all():
-            camera = by_id[rule.camera_id]
-            status = camera.status
+            camera, status = by_id[rule.camera_id]
             if (
-                status.state not in DOWN
+                status is None
+                or status.state not in DOWN
                 or now - status.since < timedelta(seconds=rule.seconds)
                 or not RuleSpec.of(rule, camera.site.timezone).active(now.timestamp())
             ):

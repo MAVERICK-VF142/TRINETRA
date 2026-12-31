@@ -47,6 +47,24 @@ def database(tmp_path_factory, alembic_cfg):
     server.cleanup()
 
 
+@pytest.fixture(scope="session")
+def site_engine(database):
+    """A second database, for a gateway."""
+    from godseye.core.db import get_engine
+
+    centre = get_engine().url.render_as_string(False)
+    url = make_url(centre).set(database="godseye_site").render_as_string(False)
+    # Nobody else is connected between tests, so the migrated database can be copied.
+    get_engine().dispose()
+    admin = create_engine(make_url(centre).set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(text("CREATE DATABASE godseye_site TEMPLATE godseye_test"))
+    admin.dispose()
+    engine = create_engine(url)
+    yield engine
+    engine.dispose()
+
+
 @pytest.fixture
 def db(database):
     from godseye.core.db import Base, get_engine, new_session

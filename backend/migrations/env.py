@@ -5,6 +5,7 @@ import godseye.audit.models
 import godseye.auth.models
 import godseye.cameras.models
 import godseye.footage.models
+import godseye.gateways.models
 import godseye.incidents.models
 import godseye.people.models
 import godseye.sites.models

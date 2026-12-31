@@ -116,6 +116,24 @@ How each rule decides: [AI engine](../docs/AI_ENGINE.md#alert-rules).
 
 How it works: [Target architecture](../docs/TARGET_ARCHITECTURE.md#recording).
 
+## Gateways
+
+1. At the centre, an organisation administrator opens the site and chooses **Set up a gateway**. The key is shown once.
+2. The machine at the site is installed like the central one, with an empty database and its own secrets. Add to its `.env`:
+
+   ```
+   GODSEYE_CENTRAL_URL=https://the-central-server
+   GODSEYE_GATEWAY_KEY=the key
+   ```
+
+3. Run `uv run godseye gateway` there, together with the backend, `supervisor`, `vision`, `recorder` and the media server. The mailer is
+   not needed. With `scripts/devserver.sh`, put the two lines in `.local/env` and the rest follows.
+
+The central address must be HTTPS, except on the same machine. For a private certificate authority, set `GODSEYE_CENTRAL_CA_FILE`.
+The dashboard on the gateway only shows things; everything is changed at the centre.
+
+How it works: [Target architecture](../docs/TARGET_ARCHITECTURE.md#multiple-sites).
+
 ## Good to know
 
 - **Block `/internal/` at your reverse proxy.** Only the media server should reach it.

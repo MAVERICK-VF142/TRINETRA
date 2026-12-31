@@ -3,6 +3,7 @@ import time
 import uuid
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
@@ -18,6 +19,7 @@ from godseye.core.db import get_db
 from godseye.core.errors import ApiError
 from godseye.dashboard import Dashboard
 from godseye.footage.router import router as footage_router
+from godseye.gateways.router import router as gateways_router
 from godseye.incidents.router import router as incidents_router
 from godseye.people.router import router as people_router
 from godseye.sites.plans import router as plans_router
@@ -70,11 +72,33 @@ class RequestContext:
             app_logging.request_id_var.reset(token)
 
 
+class ReadOnly:
+    """On a gateway the centre decides. What is changed here would only be overwritten."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        if (
+            scope["type"] == "http"
+            and scope["method"] not in ("GET", "HEAD", "OPTIONS")
+            and path.startswith("/api/v1/")
+            and not path.startswith("/api/v1/auth/")
+            and not path.endswith("/playback")
+        ):
+            error = {"code": "gateway", "message": "Change this at the centre, not at the site"}
+            return await JSONResponse({"error": error}, 409)(scope, receive, send)
+        await self.app(scope, receive, send)
+
+
 def create_app() -> FastAPI:
     app_logging.configure(get_settings().log_level)
     app = FastAPI(title="TRINETRA API", version="0.1.0")
     errors.install(app)
     app.add_middleware(RequestContext)
+    if get_settings().central_url:
+        app.add_middleware(ReadOnly)
     routers = (
         auth_router,
         sites_router,
@@ -84,6 +108,7 @@ def create_app() -> FastAPI:
         alerts_router,
         incidents_router,
         footage_router,
+        gateways_router,
         streams_router,
         audit_router,
     )

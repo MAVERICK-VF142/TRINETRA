@@ -236,7 +236,7 @@ def test_camera_down_raises_one_alert_per_breakdown(yard):
         if minutes is not None:
             status.since = utcnow() - timedelta(minutes=minutes)
         yard.db.flush()
-        supervisor._check_rules(yard.db, [yard.camera])
+        supervisor._check_rules(yard.db, [(yard.camera, status)])
         yard.db.commit()
         return yard.db.query(Alert).order_by(Alert.first_at).all()
 

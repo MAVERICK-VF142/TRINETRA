@@ -11,8 +11,8 @@ Each phase ends with working, tested software. A phase is done when its exit che
 | 5. AI detection and God's Eye | Workers, detection, tracking, person IDs across cameras | Published speed and matching accuracy; overload does not affect live video | Done |
 | 6. Events and alerts | Rules, merging, routing, incidents | Repeated detections produce one alert | Done |
 | 7. Recording | Policies, retention, playback, export | Expired footage is shown to be deleted | Done |
-| 8. Gateways | Offline operation, sync, gateway identity | A site is cut off, reconnected, and has no lost or duplicate events | Next |
-| 9. Hardening | Security review, load and failure tests | No open high-severity findings | Planned |
+| 8. Gateways | Offline operation, sync, gateway identity | A site is cut off, reconnected, and has no lost or duplicate events | Done |
+| 9. Hardening | Security review, load and failure tests | No open high-severity findings | Next |
 | 10. Production | Deployment, backup, upgrade, full guides | A clean machine is installed and restored using the guide alone | Planned |
 
 ### What Phase 3 has not proved
@@ -30,10 +30,19 @@ Each phase ends with working, tested software. A phase is done when its exit che
 
 ### Left out of Phase 7
 
-- **Footage must be on the backend's machine.** Recording at a remote site comes with gateways in Phase 8.
 - **Load has not been measured.** Nobody has recorded many high-resolution cameras for days yet.
 - **Footage is not encrypted by TRINETRA.** Use an encrypted disk.
 - **H.265 footage** plays only in browsers that support it. Exports are copied as recorded, so they are H.265 too.
+
+### Left out of Phase 8
+
+- **Two real places have not been tried.** The tests run a complete second machine as separate processes on one computer, and cut
+  its connection at random.
+- **ONVIF search** does not work for a site with a gateway, because the central server cannot reach its network. Use RTSP.
+- **Outlines over live video** are not shown for cameras behind a gateway.
+- **Live video from a gateway is sent as the camera makes it.** A slow upload line needs a camera set to a lower quality.
+- **An outage longer than the site keeps data** loses what expired meanwhile, because privacy limits come first. That is 24 hours for
+  people and 30 days for alerts, unless changed.
 
 ## Order of work
 

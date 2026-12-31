@@ -49,6 +49,9 @@ so adding a camera to a new network always involves a second level of authority.
   option. Each site's page shows what was deleted, when and why.
 - **Exports leave these limits.** Only administrators can save footage as a file, they must give a reason, and it is logged. The
   file on the server is deleted after 7 days, or together with its incident. Nobody can delete copies that were downloaded.
+- **Gateways.** What people look like, as numbers, stays at the site. Small pictures of them and of alerts are sent to the centre. The
+  centre sends camera passwords to the gateway, over HTTPS only, and the gateway encrypts them with its own key. A stolen gateway
+  can be cut off by removing it or making a new key; then change the passwords of that site's cameras as well.
 - **Erasing a person does not erase footage.** It removes their number, looks and pictures. Recordings stay until they expire.
 - **People review, software suggests.** AI output is never presented as proof of wrongdoing.
 - **Alert pictures expire.** An alert keeps one picture, which can show bystanders. Alerts are deleted after 30 days unless the site

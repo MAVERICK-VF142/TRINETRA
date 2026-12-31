@@ -6,6 +6,7 @@ Its name is the moment it starts, in seconds since 1970."""
 import os
 import re
 import struct
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -21,6 +22,15 @@ def camera_folder(media_path: str) -> Path:
 
 def export_folder() -> Path:
     return Path(get_settings().recordings_dir) / "exports"
+
+
+def borrowed_folder() -> Path:
+    """Files fetched from other sites, for a few hours."""
+    return Path(get_settings().recordings_dir) / "borrowed"
+
+
+def borrowed(footage_id: uuid.UUID) -> Path:
+    return borrowed_folder() / f"{footage_id}.mp4"
 
 
 @dataclass(frozen=True)

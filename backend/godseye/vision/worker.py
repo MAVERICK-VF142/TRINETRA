@@ -27,6 +27,7 @@ from godseye.alerts.models import Rule, RuleKind
 from godseye.cameras.models import Camera
 from godseye.core.config import get_settings
 from godseye.core.db import get_engine, new_session, utcnow
+from godseye.gateways.models import Gateway
 from godseye.people import service as people
 from godseye.people.models import LiveBoxes, Sighting
 from godseye.sites.models import Site
@@ -271,6 +272,8 @@ class CameraAnalyser:
         sighting = db.get(Sighting, state.sighting_id)
         if sighting is None:
             return
+        if not sighting.camera.site.reid_enabled:
+            return  # switched off a moment ago, and everyone was just forgotten
         sighting.ended_at, sighting.picture = _when(seen), state.picture
         db.flush()
         person = people.identify(db, sighting, self._appearance(state))
@@ -353,6 +356,7 @@ class Worker:
                     Camera.enabled,
                     Camera.retired_at.is_(None),
                     Camera.detect_people | Camera.detect_vehicles,
+                    Camera.site_id.not_in(select(Gateway.site_id)),
                 )
             )
         }

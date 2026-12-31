@@ -24,6 +24,17 @@ def analysis_password(path: str) -> str:
     return _sign("analyse", path)
 
 
+def relay_password(path: str) -> str:
+    """Password with which a gateway may read one path to pass it on."""
+    return _sign("relay", path)
+
+
+def config_version(text: str) -> str:
+    """Changes with the settings. Signed, because they contain passwords that a plain hash
+    would let someone guess."""
+    return _sign("config", text)
+
+
 def issue_playback(path: str, session_id: uuid.UUID) -> tuple[str, datetime]:
     expires = int(time.time()) + get_settings().playback_token_seconds
     payload = json.dumps({"p": path, "s": str(session_id), "e": expires}).encode()

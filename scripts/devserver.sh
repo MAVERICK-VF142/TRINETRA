@@ -74,7 +74,12 @@ start() {
   launch media "$ROOT/.tools/mediamtx" "$ROOT/deploy/mediamtx.yml"
   launch supervisor "$VENV/bin/godseye" supervisor
   launch vision "$VENV/bin/godseye" vision
-  launch mailer "$VENV/bin/godseye" mailer
+  # On a gateway, .local/env also has GODSEYE_CENTRAL_URL and GODSEYE_GATEWAY_KEY.
+  if [ -n "${GODSEYE_CENTRAL_URL:-}" ]; then
+    launch gateway "$VENV/bin/godseye" gateway
+  else
+    launch mailer "$VENV/bin/godseye" mailer
+  fi
   launch recorder "$VENV/bin/godseye" recorder
   for _ in $(seq 50); do
     curl -sf http://127.0.0.1:8000/health/ready >/dev/null && break
@@ -84,7 +89,7 @@ start() {
 }
 
 stop() {
-  for name in recorder mailer vision supervisor media api; do
+  for name in recorder gateway mailer vision supervisor media api; do
     if running "$name"; then
       kill "$(cat "$DATA/run/$name.pid")"
       for _ in $(seq 50); do running "$name" || break; sleep 0.2; done
@@ -96,7 +101,7 @@ stop() {
 }
 
 status() {
-  for name in api media supervisor vision mailer recorder; do
+  for name in api media supervisor vision mailer gateway recorder; do
     running "$name" && echo "$name: running" || echo "$name: stopped"
   done
   "$(pg_bin)/pg_ctl" -D "$DATA/pg" status >/dev/null && echo "database: running" || echo "database: stopped"

@@ -141,3 +141,51 @@ def forget_expired(db: Session, now: datetime | None = None) -> None:
         )
     db.execute(delete(Sighting).where(Sighting.ended_at < now - ANONYMOUS_KEPT))
     forget_empty(db)
+
+
+def merge(db: Session, person: Person, target: Person) -> None:
+    """These two are the same: every sighting goes to ``target``."""
+    lock_site(db, target.site_id)
+    for sighting in db.scalars(select(Sighting).where(Sighting.person_id == person.id)):
+        sighting.person_id, sighting.corrected = target.id, True
+        sighting.suggested_person_id = sighting.suggested_score = None
+    db.flush()
+    db.expire(person)
+    db.delete(person)
+    db.flush()
+
+
+def split(db: Session, sighting: Sighting) -> Person | None:
+    """This was someone else: a person of its own. None if there is nothing to split."""
+    site = lock_site(db, sighting.camera.site_id)
+    db.refresh(sighting)
+    others = select(Sighting.id).where(
+        Sighting.person_id == sighting.person_id, Sighting.id != sighting.id
+    )
+    if sighting.person_id is None or db.scalar(others.limit(1)) is None:
+        return None
+    person = new_person(db, site)
+    sighting.person_id, sighting.corrected, sighting.match_score = person.id, True, None
+    db.flush()
+    return person
+
+
+def similar(db: Session, person: Person) -> list[tuple[uuid.UUID, float]]:
+    """Those who look most like this person, whatever the score."""
+    vectors = db.scalars(
+        select(Sighting.vector).where(Sighting.person_id == person.id, Sighting.vector.is_not(None))
+    ).all()
+    if not vectors:
+        return []
+    mean = sum(unpack(v) for v in vectors)
+    return rank(db, person.site_id, mean / (mean @ mean) ** 0.5, person.id)[:12]
+
+
+def erase(db: Session, person: Person) -> None:
+    """Remove a person with every picture of them, also those with alerts."""
+    from godseye.alerts.service import forget_pictures_of
+
+    lock_site(db, person.site_id)
+    forget_pictures_of(db, person.id)
+    db.delete(person)
+    db.flush()

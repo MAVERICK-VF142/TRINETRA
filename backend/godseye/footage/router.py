@@ -17,7 +17,7 @@ from godseye.cameras.models import Camera
 from godseye.cameras.service import get_camera
 from godseye.core.db import get_db, utcnow
 from godseye.core.errors import ApiError, not_found
-from godseye.footage import files
+from godseye.footage import fetch, files
 from godseye.footage.models import Export, ExportState, Footage, Gone
 from godseye.footage.recorder import EXPORT_KEPT
 from godseye.incidents.models import Incident
@@ -132,8 +132,8 @@ def footage_file(
         .where(Footage.id == footage_id, Footage.deleted_at.is_(None), principal.site_scope())
         .options(joinedload(Footage.camera))
     )
-    path = files.camera_folder(row.camera.media_path) / row.file if row else None
-    if path is None or not path.is_file():
+    path = fetch.get(db, row) if row else None
+    if path is None:
         raise not_found("Footage")
     return FileResponse(path, media_type="video/mp4")
 

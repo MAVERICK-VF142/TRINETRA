@@ -206,3 +206,5 @@ form.wide > :not(.draw-field) { max-width: 34rem; }
 form.inline { display: flex; flex-wrap: wrap; align-items: end; max-width: none; margin: 1.25rem 0; }
 form.inline .field { width: auto; }
 .hash { font-family: ui-monospace, monospace; font-size: 0.875rem; overflow-wrap: anywhere; }
+
+table + .actions { margin-top: 1.25rem; }

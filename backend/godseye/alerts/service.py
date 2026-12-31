@@ -17,6 +17,7 @@ from godseye.incidents.models import Incident
 from godseye.people.models import Sighting
 from godseye.sites.models import Site
 
+EMAIL_WORTHY = timedelta(days=1)
 LEVEL = {Severity.LOW: 0, Severity.MEDIUM: 1, Severity.HIGH: 2}
 
 
@@ -75,9 +76,7 @@ def raise_alert(
         )
         db.add(alert)
         db.flush()
-        if get_settings().smtp_host:
-            for user in recipients(db, db.get(Site, site_id), Severity(rule.severity)):
-                db.add(Email(alert_id=alert.id, user_id=user.id))
+        queue_emails(db, alert.id, db.get(Site, site_id), rule.severity, at)
     # A sighting may have been erased meanwhile.
     known = db.scalars(select(Sighting.id).where(Sighting.id.in_(list(sightings)))).all()
     for sighting_id in known or [None]:
@@ -93,6 +92,14 @@ def still_applies(db: Session, rule_id: uuid.UUID, at: datetime) -> None:
     if alert:
         alert.last_at = max(alert.last_at, at)
         db.flush()
+
+
+def queue_emails(db: Session, alert_id: uuid.UUID, site: Site, severity: str, at: datetime) -> None:
+    # An alert that comes from a site after a long time without a connection is not urgent.
+    if not get_settings().smtp_host or at < utcnow() - EMAIL_WORTHY:
+        return
+    for user in recipients(db, site, Severity(severity)):
+        db.add(Email(alert_id=alert_id, user_id=user.id))
 
 
 def recipients(db: Session, site: Site, severity: Severity) -> list[User]:

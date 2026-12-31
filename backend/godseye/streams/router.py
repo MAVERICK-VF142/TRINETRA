@@ -1,4 +1,5 @@
 import hmac
+import time
 import uuid
 from datetime import datetime
 from typing import Any
@@ -17,11 +18,15 @@ from godseye.cameras.service import get_camera
 from godseye.core.config import get_settings
 from godseye.core.db import get_db, utcnow
 from godseye.core.errors import ApiError
+from godseye.gateways import service as gateways
+from godseye.gateways.models import Gateway
 from godseye.streams import tokens
+from godseye.streams.mediamtx import MediaServer, MediaUnavailable
 from godseye.streams.models import PlaybackSession, ServiceHeartbeat
 from godseye.streams.supervisor import heartbeat_limit, may_watch
 
 router = APIRouter()
+LIVE_WITHIN = 10.0
 
 
 class PlaybackOut(BaseModel):
@@ -41,6 +46,8 @@ def start_playback(
     camera = get_camera(db, principal, camera_id)
     if camera.retired_at or not camera.enabled:
         raise ApiError(409, "camera_disabled", "This camera is not enabled")
+    if gateway := gateways.of_site(db, camera.site_id):
+        _bring_live(db, gateway, camera)
     token, expires = tokens.issue_playback(camera.media_path, principal.session.id)
     s = get_settings()
     return PlaybackOut(
@@ -49,6 +56,23 @@ def start_playback(
         webrtc_url=f"{s.webrtc_public_url}/{camera.media_path}/whep",
         hls_url=f"{s.hls_public_url}/{camera.media_path}/index.m3u8",
     )
+
+
+def _bring_live(db: Session, gateway: Gateway, camera: Camera) -> None:
+    """Have the site send this camera's picture, and wait a moment for it to arrive."""
+    if not gateways.connected(gateway):
+        raise ApiError(503, "site_offline", "The site is not connected now")
+    media, deadline = MediaServer(), time.monotonic() + LIVE_WITHIN
+    while True:
+        gateways.wish(db, gateway.id, "live", camera.id)
+        try:
+            if media.paths().get(camera.media_path, {}).get("ready"):
+                return
+        except MediaUnavailable as exc:
+            raise ApiError(503, "media_unavailable", "The media server is unreachable") from exc
+        if time.monotonic() > deadline:
+            raise ApiError(503, "on_its_way", "The site has not sent a picture yet")
+        time.sleep(0.4)
 
 
 class ServiceOut(BaseModel):
@@ -107,11 +131,15 @@ def media_auth(body: MediaAuthIn, request: Request, db: Session = Depends(get_db
         raise DENIED
     if body.action == "publish":
         if (
-            camera.source_type != SourceType.RTSP
+            (camera.source_type != SourceType.RTSP or gateways.of_site(db, camera.site_id))
             and camera.enabled
             and body.user == "publisher"
             and _matches(body.password, tokens.publish_password(body.path))
         ):
+            return
+        raise DENIED
+    if body.action == "read" and body.protocol == "rtsp" and body.user == "relay":
+        if camera.enabled and _matches(body.password, tokens.relay_password(body.path)):
             return
         raise DENIED
     if body.action == "read" and body.protocol == "rtsp":

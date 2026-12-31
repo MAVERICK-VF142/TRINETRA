@@ -20,7 +20,7 @@ from godseye.alerts.models import Alert
 from godseye.cameras.models import Camera, RecordMode
 from godseye.core.config import get_settings
 from godseye.core.db import get_engine, new_session, utcnow
-from godseye.footage import files
+from godseye.footage import fetch, files
 from godseye.footage.models import Export, ExportState, Footage, Gone
 from godseye.sites.models import Site
 from godseye.streams.models import ServiceHeartbeat
@@ -38,6 +38,8 @@ DECIDE_AFTER = timedelta(minutes=5)
 ABANDONED = timedelta(minutes=5)  # an unfinished file that has not grown for this long
 PROOF_KEPT = timedelta(days=90)
 EXPORT_KEPT = timedelta(days=7)
+BORROWED_KEPT = timedelta(hours=6)
+EXPORT_WAITS = timedelta(days=1)  # for a site that is not connected
 EXPORT_TIMEOUT = 600
 
 
@@ -62,6 +64,7 @@ class Recorder:
         self.expire(db, now)
         self.make_space(db, now)
         sweep_exports(db, now)
+        sweep_borrowed(db, now)
         db.execute(delete(Footage).where(Footage.deleted_at < now - PROOF_KEPT))
         disk = shutil.disk_usage(root)
         detail = {
@@ -85,6 +88,7 @@ class Recorder:
                     Footage.camera_id == camera.id,
                     Footage.deleted_at.is_(None),
                     Footage.writing.is_(False),
+                    ~Footage.at_site,
                 )
                 self._known[camera.id] = set(db.scalars(listed))
             known = self._known[camera.id]
@@ -151,7 +155,7 @@ class Recorder:
     def _present():
         return (
             select(Footage)
-            .where(Footage.deleted_at.is_(None), Footage.writing.is_(False))
+            .where(Footage.deleted_at.is_(None), Footage.writing.is_(False), ~Footage.at_site)
             .options(joinedload(Footage.camera))
             .order_by(Footage.ended_at)
             .limit(BATCH)
@@ -206,8 +210,7 @@ class Recorder:
 
 def _run_ffmpeg(rows: list[Footage], export: Export, target: Path) -> None:
     listing = target.with_suffix(".txt")
-    folder = files.camera_folder(export.camera.media_path).resolve()
-    quoted = [str(folder / r.file).replace("'", "'\\''") for r in rows]
+    quoted = [str(fetch.place(r).resolve()).replace("'", "'\\''") for r in rows]
     listing.write_text("".join(f"file '{q}'\n" for q in quoted))
     skip = max((export.starts_at - rows[0].started_at).total_seconds(), 0)
     # Counted without gaps in the recording, which the joined file does not have either.
@@ -245,6 +248,8 @@ def prepare_exports(db: Session) -> None:
         if rows and rows[-1].writing and rows[-1].ended_at < export.ends_at:
             if export.ends_at > utcnow() - timedelta(minutes=2):
                 continue  # the end is still being recorded
+        if not fetch.gather(db, rows) and export.created_at > utcnow() - EXPORT_WAITS:
+            continue
         folder = files.export_folder()
         folder.mkdir(parents=True, exist_ok=True)
         target, partial = folder / f"{export.id}.mp4", folder / f"{export.id}.part.mp4"
@@ -283,6 +288,17 @@ def sweep_exports(db: Session, now: datetime) -> None:
     wanted = {f"{i}.mp4" for i in db.scalars(select(Export.id))}
     for entry in folder.iterdir():
         if entry.name not in wanted:
+            entry.unlink(missing_ok=True)
+
+
+def sweep_borrowed(db: Session, now: datetime) -> None:
+    folder = files.borrowed_folder()
+    if not folder.is_dir():
+        return
+    kept = {str(i) for i in db.scalars(select(Footage.id).where(Footage.deleted_at.is_(None)))}
+    for entry in folder.iterdir():
+        age = now.timestamp() - entry.stat().st_mtime
+        if entry.name.split(".")[0] not in kept or age > BORROWED_KEPT.total_seconds():
             entry.unlink(missing_ok=True)
 
 
