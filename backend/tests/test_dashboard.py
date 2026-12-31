@@ -194,6 +194,7 @@ def test_people_and_roles(ui):
             "Alerts",
             "Incidents",
             "God's Eye",
+            "Vehicles",
             "Cameras",
             "Sites",
         ]
