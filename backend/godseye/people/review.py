@@ -50,20 +50,21 @@ def judge(rows) -> tuple[list[int], np.ndarray]:
     camera = np.unique([str(c) for c in cameras], return_inverse=True)[1]
     start = np.array([r.started_at.timestamp() for r in rows])
     end = np.array([r.ended_at.timestamp() for r in rows])
-    # Two people in one picture are never the same.
+    # Two people in one picture are not the same, unless the tracker made a rare mistake.
     apart = (camera[:, None] == camera) & (start[:, None] < end) & (start < end[:, None])
     np.fill_diagonal(apart, False)
     # What an operator decided holds, whatever it looks like.
     owner = np.array([str(p) for p in people])
     corrected = np.array([r.corrected for r in rows])
     fixed = corrected[:, None] & corrected
-    apart = (apart & ~(fixed & (owner[:, None] == owner))) | (fixed & (owner[:, None] != owner))
+    apart &= ~(fixed & (owner[:, None] == owner))
+    never = fixed & (owner[:, None] != owner)
     for i in range(n):
         if rows[i].not_person_id is not None:
             others = owner == str(rows[i].not_person_id)
-            apart[i, others] = apart[others, i] = True
+            never[i, others] = never[others, i] = True
     together = [r.person_id if r.corrected else None for r in rows]
-    return groups(alike, apart, together), alike
+    return groups(alike, apart, together, never=never), alike
 
 
 def review(db: Session, site_id: uuid.UUID) -> int:

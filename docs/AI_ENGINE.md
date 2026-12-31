@@ -19,8 +19,9 @@ One process, `godseye vision`, handles every camera with finding people or vehic
 
 Likeness is the average of the three most similar earlier sightings. Two people in the same picture never get the same number.
 Once a minute the **second look** judges all sightings of a site together, up to the latest 2,000. It joins the two groups of sightings that are most
-alike on average, again and again, down to a likeness of 0.70. So two numbers can become one, and one number can become two. People who were in
-one picture together are never joined, and what an operator decided is never changed. It runs in the recorder process, away from the live video.
+alike on average, again and again, down to a likeness of 0.70. So two numbers can become one, and one number can become two. Two groups are not
+joined if more than a fifth of the smaller one was in a picture together with the other. A single time does not count, because the tracker sometimes outlines
+one person twice. What an operator decided is never changed. It runs in the recorder process, away from the live video.
 
 Nobody is compared between sites. When the machine is too slow, it skips pictures instead of falling behind, and live video is not affected.
 
@@ -89,8 +90,8 @@ Measured on two sets of labelled footage that the model was not trained on:
 | Pairs joined under one number that really are the same person, first look | 83% | 82% |
 | The same after the second look | **91%** | **91%** |
 | Pairs that belong together and were joined, first look | 43% | 57% |
-| The same after the second look | 36% | 59% |
-| Numbers given after the second look | 25 for 8 people | 237 for 184 people |
+| The same after the second look | 43% | 59% |
+| Numbers given after the second look | 24 for 8 people | 237 for 184 people |
 
 **So after the second look about one join in ten is wrong, and one person often still gets more than one number.** Before it, for up to a minute,
 it is about one in five. Treat a match as a lead to check, never as proof.
@@ -102,6 +103,12 @@ Light, colours and angle make everybody on one camera look a little alike. TRINE
 differs from the average person at the site. It learns this from the sightings it keeps, and does little until a camera has seen many different people.
 Together with a stricter limit (0.65 in place of 0.55), this raised the share of right joins on WILDTRACK from 28% to 82%. On Terrace it stayed the
 same, and fewer sightings were joined than before: 44% in place of 56%.
+
+### With many sightings
+
+The sets above are short. The demo server plays the Terrace videos over and over, which gave 2,000 sightings of 8 people in half an hour. For 778 of them the labels
+could be carried over. There the second look was right in 86% of its joins and found 67% of what belongs together, in 53 numbers. A first version that let a single
+clash keep two groups apart found only 26%. The same videos repeat, so real days will be harder.
 
 ### Other models that were tried
 

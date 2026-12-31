@@ -12,6 +12,9 @@ SUGGEST = 0.55
 PEOPLE_FOR_HALF = 8
 # How alike two groups of sightings must be, on average, for the second look to join them.
 JOIN = 0.70
+# Two groups are different people when more than this share of the smaller one was in a picture
+# together with the other. Not a single time: the tracker sometimes outlines somebody twice.
+CLASH = 0.2
 
 
 def agreement(scores: list[float]) -> float:
@@ -50,15 +53,23 @@ def without_look(vectors: np.ndarray, cameras: list, looks: dict) -> np.ndarray:
     return rest / np.maximum(np.linalg.norm(rest, axis=1, keepdims=True), 1e-12)
 
 
-def groups(alike: np.ndarray, apart: np.ndarray, together: list, limit: float = JOIN) -> list[int]:
+def groups(
+    alike: np.ndarray,
+    apart: np.ndarray,
+    together: list,
+    limit: float = JOIN,
+    never: np.ndarray | None = None,
+    clash: float = CLASH,
+) -> list[int]:
     """The second look: which sightings are one person, judging all of them at once.
 
     The two groups that are most alike on average are joined, again and again. ``apart`` marks
-    pairs that cannot be the same person; groups holding such a pair never join. Sightings
-    with the same value in ``together``, other than None, are one person whatever else holds.
+    pairs that were in one picture; groups with many such pairs do not join. Groups holding a
+    pair marked in ``never`` do not join at all. Sightings with the same value in
+    ``together``, other than None, are one person whatever else holds.
     Returns a group number for each sighting."""
     n = len(alike)
-    never = -9.0
+    out = -9.0
     label = np.arange(n)
     first: dict = {}
     for i, value in enumerate(together):
@@ -68,12 +79,15 @@ def groups(alike: np.ndarray, apart: np.ndarray, together: list, limit: float = 
     heads = np.unique(label)
     member = (label[None, :] == heads[:, None]).astype(np.float32)
     total = member @ alike.astype(np.float32) @ member.T
-    barred = (member @ apart.astype(np.float32) @ member.T) > 0
+    # Whatever was ruled out counts as if everybody had clashed.
+    clashes = apart.astype(np.float32) + (0 if never is None else never.astype(np.float32) * n)
+    clashes = member @ clashes @ member.T
     size = member.sum(1)
     label = np.searchsorted(heads, label)
     mean = total / (size[:, None] * size[None, :])
-    mean[barred] = never
-    np.fill_diagonal(mean, never)
+    mean[clashes > clash * np.minimum(size[:, None], size)] = out
+    np.fill_diagonal(mean, out)
+    gone = np.zeros(len(heads), bool)
     nearest = mean.argmax(1) if len(heads) else np.zeros(0, int)
     best = mean[np.arange(len(heads)), nearest]
     while len(heads) > 1:
@@ -83,15 +97,17 @@ def groups(alike: np.ndarray, apart: np.ndarray, together: list, limit: float = 
         j = int(nearest[i])
         total[i] += total[j]
         total[:, i] += total[:, j]
-        barred[i] |= barred[j]
-        barred[:, i] |= barred[:, j]
+        clashes[i] += clashes[j]
+        clashes[:, i] += clashes[:, j]
         size[i] += size[j]
         label[label == j] = i
-        mean[j], mean[:, j], barred[j], barred[:, j] = never, never, True, True
-        row = np.where(barred[i], never, total[i] / (size[i] * size))
-        row[i] = never
+        gone[j] = True
+        mean[j] = mean[:, j] = out
+        row = total[i] / (size[i] * size)
+        row[gone | (clashes[i] > clash * np.minimum(size[i], size))] = out
+        row[i] = out
         mean[i] = mean[:, i] = row
-        best[j] = never
+        best[j] = out
         # Only rows whose nearest was one of the two must look again.
         for k in np.flatnonzero((nearest == i) | (nearest == j) | (np.arange(len(size)) == i)):
             if k != j:

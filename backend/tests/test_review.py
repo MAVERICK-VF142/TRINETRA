@@ -38,6 +38,21 @@ def test_groups_follow_average_likeness():
     assert matching.groups(np.zeros((0, 0), np.float32), np.zeros((0, 0), bool), []) == []
 
 
+def test_one_tracking_mistake_does_not_keep_a_person_in_two():
+    v = np.stack([look(1, 0.75, i) for i in range(12)])
+    alike, apart, free = v @ v.T, np.zeros((12, 12), bool), [None] * 12
+    alike[:6, :6] += 0.2  # two views, each more alike in itself
+    alike[6:, 6:] += 0.2
+    limit = float(alike[:6, 6:].mean()) - 0.02
+    apart[0, 7] = apart[7, 0] = True  # outlined twice for a moment
+    assert len(set(matching.groups(alike, apart, free, limit))) == 1
+    ruled_out = apart.copy()  # but what an operator says counts always
+    assert len(set(matching.groups(alike, apart, free, limit, never=ruled_out))) == 2
+    for i in range(6):
+        apart[i, i + 6] = apart[i + 6, i] = True  # side by side every time
+    assert len(set(matching.groups(alike, apart, free, limit))) == 2
+
+
 def test_groups_are_the_same_as_a_plain_calculation():
     rng = np.random.default_rng(3)
     v = np.repeat(rng.normal(size=(12, 16)), 4, 0) + rng.normal(size=(48, 16)) * 0.7
@@ -58,7 +73,7 @@ def test_groups_are_the_same_as_a_plain_calculation():
         if best[0] < 0.6:
             break
         sets[best[2]] |= sets.pop(best[1])
-    found = matching.groups(alike, apart, [None] * 48, 0.6)
+    found = matching.groups(alike, apart, [None] * 48, 0.6, clash=0)
     assert {frozenset(np.flatnonzero(np.array(found) == g)) for g in set(found)} == set(
         map(frozenset, sets)
     )
