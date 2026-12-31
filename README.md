@@ -17,7 +17,7 @@ TRINETRA is meant to run on your own hardware and bring your cameras together:
 
 - **One place for every camera.** RTSP, ONVIF, USB, and compatible NVRs and DVRs, organised by site, building, floor and zone.
 - **God's Eye re-identification.** Each person gets an ID that follows them across a site's cameras, with a timeline of where they were seen.
-- **Vehicles and number plates.** Cars, motorcycles, buses, trucks and bicycles, with search by plate where a site allows it. Accuracy is not measured yet.
+- **Vehicles and number plates.** Cars, motorcycles, buses, trucks and bicycles, with search by plate where a site allows it. Plate reading was only measured on [a few pictures](docs/AI_ENGINE.md#number-plates).
 - **Live view in the browser**, without handing camera passwords or addresses to the browser.
 - **Useful alerts.** Person and vehicle detection, restricted zones, line crossing, loitering, crowding, listed number plates and blocked cameras.
 - **Recording and playback**, with retention limits you set and footage that is deleted on time.

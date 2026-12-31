@@ -23,6 +23,22 @@ def tidy(text: str) -> str:
     return re.sub(r"[^A-Z0-9]", "", text.upper())
 
 
+# The codes that begin number plates in India, with older ones that are still on the road.
+INDIAN_STATES = frozenset(
+    "AN AP AR AS BR CG CH DD DL DN GA GJ HP HR JH JK KA KL LA LD MH ML MN MP MZ NL OD OR PB PY "
+    "RJ SK TG TN TR TS UA UK UP WB".split()
+)
+INDIAN = re.compile(r"[A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{4}")
+INDIAN_ZONES = ("Asia/Kolkata", "Asia/Calcutta")
+
+
+def incomplete(plate: str) -> bool:
+    """Whether this begins like an Indian plate but lacks the rest. The reader sometimes drops
+    a character without being any less sure."""
+    begins = plate[:2] in INDIAN_STATES and plate[2:3].isdigit()
+    return begins and not INDIAN.fullmatch(plate)
+
+
 def fold(text: str) -> str:
     return tidy(text).translate(str.maketrans(*ALIKE))
 

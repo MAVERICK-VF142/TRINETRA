@@ -30,9 +30,23 @@ A plate is the only thing that connects a vehicle's appearances on several camer
 that cameras confuse count as the same in searches and alerts: O, Q, D and 0; I and 1; Z and 2; S and 5; G and 6; B and 8. So a search can also find
 a plate that only looks similar. Compare it with the picture.
 
-**How well this works has not been measured.** It read one of two sample pictures correctly and gave no answer for the other. India is not
-among the regions that the reader's authors list, so test it on your own cameras before relying on it. Plates with two lines, as on
-many motorcycles, are likely to be harder. A camera needs to show the plate large and sharp: plates less than 32 pixels wide are ignored.
+At sites in the Indian time zone, a reading that begins like an Indian plate but lacks the rest is thrown away, because the reader sometimes drops
+a character without being any less sure. Plates of other forms, such as army, trade and old plates, may be thrown away too if they begin like that.
+
+Measured on 36 plates that people could read, in pictures from Wikimedia Commons, most of them Indian and several with two lines:
+
+| One look at each plate | Right | Wrong | No answer |
+|---|---|---|---|
+| Reader as published | 17 | 10 | 9 |
+| With a 4% margin around the plate and the check above | 21 | 1 | 14 |
+
+Limits of this measurement:
+
+- **It is small, and the margin and the check were chosen on these same pictures.** Expect worse results elsewhere.
+- Many are close, sharp photos. On three street videos, where few plates were large enough, most vehicles passed without a reading, and letters
+  such as I and T were confused in one of them. Vans are often called trucks, and sometimes cars.
+- The reader gives at most 10 characters, so the few longer plates cannot be read. India is not among the regions that its authors list.
+- Nothing was measured at night, in rain or at speed. A camera needs to show the plate large and sharp: plates less than 32 pixels wide are ignored.
 
 ## Alert rules
 
@@ -116,7 +130,7 @@ The database of that machine is on a hard disk, where waiting for one save takes
 a rule applies. With the same four cameras that raised it from 10 to 17 pictures a second. If the power fails, about the last second
 of sightings can be lost.
 
-Finding and reading a plate took about 160 ms on a processor with two cores. It has not been measured on the machine above.
+Finding and reading a plate takes about 20 ms on the GTX 1650 and 88 ms on the processor of the same machine.
 
 ## Models and licences
 

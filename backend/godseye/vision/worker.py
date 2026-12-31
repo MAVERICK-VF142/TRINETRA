@@ -160,10 +160,12 @@ class CameraAnalyser:
         describe,
         kinds: Iterable[str] = ("person",),
         read=None,
+        indian: bool = False,
     ) -> None:
         self.camera_id, self.reid = camera_id, reid
         self.detect, self.describe, self.kinds = detect, describe, tuple(kinds)
         self.read = read  # reads number plates, if that is allowed here
+        self.indian = indian  # most plates here follow the Indian format
         self.rules: list[RuleSpec] = []
         self.scene = Scene()
         self._start_over()
@@ -345,7 +347,7 @@ class CameraAnalyser:
         state.looked_at = frame.at
         state.tries += 1
         found = self.read(crop)
-        if found is None:
+        if found is None or (self.indian and vehicles.incomplete(found[0])):
             return False
         state.readings.add(*found)
         state.plate = state.readings.best
@@ -424,6 +426,7 @@ class Worker:
                 camera.media_path,
                 camera.site.reid_enabled,
                 camera.site.plates_enabled and self.read is not None,
+                camera.site.timezone in vehicles.INDIAN_ZONES,
                 (("person",) if camera.detect_people else ())
                 + (("vehicle",) if camera.detect_vehicles else ()),
             )
@@ -442,12 +445,13 @@ class Worker:
             if camera_id not in wanted or wanted[camera_id][1:] != (
                 analyser.reid,
                 analyser.read is not None,
+                analyser.indian,
                 analyser.kinds,
             ):
                 reader.stop()
                 analyser.close(db)
                 del self.cameras[camera_id]
-        for camera_id, (path, reid, plates, kinds) in wanted.items():
+        for camera_id, (path, reid, plates, indian, kinds) in wanted.items():
             if camera_id in self.cameras:
                 continue
             address = s.media_rtsp_url.removeprefix("rtsp://")
@@ -463,6 +467,7 @@ class Worker:
                     self.describe,
                     kinds,
                     self.read if plates else None,
+                    indian,
                 ),
             )
         self._refresh_rules(db)

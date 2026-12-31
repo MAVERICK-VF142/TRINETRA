@@ -209,3 +209,37 @@ def test_each_plate_gets_its_own_alert(site):
     passing(now + 20, [left], ["DL1CAB1234"] * 3)
     raised = {a.detail.split()[-1]: a.times for a in site.db.query(Alert)}
     assert raised == {"DL1CAB1234": 2, "MH12DE0001": 1, "KA05MN7777": 1}
+
+
+@pytest.mark.parametrize(
+    ("plate", "incomplete"),
+    [
+        ("DL1CAB1234", False),
+        ("KA19P8488", False),
+        ("WB052302", False),  # an old one without letters
+        ("WB06F597", True),
+        ("HR99ABV282", True),
+        ("LJ384CR", False),  # not from India
+        ("22BH1234AA", False),  # the series for all of India
+    ],
+)
+def test_incomplete_indian_plates(plate, incomplete):
+    assert service.incomplete(plate) is incomplete
+
+
+@pytest.mark.parametrize(("indian", "stored"), [(True, "WB06F5977"), (False, "WB06F597")])
+def test_an_incomplete_reading_does_not_count_in_india(site, indian, stored):
+    said = iter([("WB06F597", 1.0)] * 3 + [("WB06F5977", 0.9)] * 20)
+    analyser = CameraAnalyser(
+        site.gate.id,
+        False,
+        lambda image, kinds: {"vehicle": rows([100, 50, 260, 210, 0.9])},
+        None,
+        ("vehicle",),
+        lambda crop: next(said),
+        indian,
+    )
+    for i in range(10):
+        frame = Frame(np.zeros((240, 320, 3), np.uint8), time.time() - 30 + i / 2)
+        analyser.process(site.db, frame)
+    assert site.db.query(Sighting).one().plate == stored

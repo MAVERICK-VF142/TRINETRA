@@ -12,6 +12,7 @@ ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_"
 SMALLEST = (32, 9)  # pixels; nobody can read a smaller plate
 FOUND = 0.4  # how sure the finder must be
 CLEAR = 0.6  # how sure the reader must be of its worst character for a reading to count
+MARGIN = 0.04  # added around the plate: cut too close, the reader loses the last character
 AGREE = 2  # readings that must say the same
 
 
@@ -26,6 +27,8 @@ class PlateReader:
         if box is None:
             return None
         x1, y1, x2, y2 = box
+        dx, dy = int((x2 - x1) * MARGIN), int((y2 - y1) * MARGIN)
+        x1, y1, x2, y2 = max(x1 - dx, 0), max(y1 - dy, 0), x2 + dx, y2 + dy
         plate = cv2.cvtColor(cv2.resize(vehicle[y1:y2, x1:x2], (128, 64)), cv2.COLOR_BGR2RGB)
         name = self.reader.get_inputs()[0].name
         chances = self.reader.run(["plate"], {name: plate[None]})[0].reshape(-1, len(ALPHABET))
